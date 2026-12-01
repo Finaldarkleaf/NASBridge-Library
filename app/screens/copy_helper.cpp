@@ -6,6 +6,7 @@
 
 #include "core/save_file.hpp"
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <cerrno>
 #include <cstdio>
@@ -786,6 +787,49 @@ int helper_file_step(const char *step, const std::string &path, const std::strin
     if (std::sscanf(line.c_str(), "ERR %d", &error) == 1 && error > 0)
         return error;
     return ENOSYS; // "ERR request ...": an older helper
+}
+
+std::map<std::string, DlcState> query_dlc_with_helper(const std::vector<std::string> &ids,
+    const std::function<bool()> &stopping)
+{
+    std::map<std::string, DlcState> result;
+    std::vector<std::string> valid;
+    for (const std::string &cid : ids)
+    {
+        result[cid] = DlcState::unknown;
+        if (nb_dlc_content_id_valid(cid.c_str()) && std::find(valid.begin(), valid.end(), cid) == valid.end())
+            valid.push_back(cid);
+    }
+    if (!copy_helper_enabled()) return result;
+    for (std::size_t first = 0; first < valid.size(); first += NB_DLC_BATCH)
+    {
+        if (stopping && stopping()) return result;
+        std::string buffer, line;
+        const int fd = open_helper(&buffer, stopping);
+        if (fd < 0) return result;
+        const std::size_t count = std::min<std::size_t>(NB_DLC_BATCH, valid.size() - first);
+        std::string job = std::string(NB_DLC_PROTO) + "\t" + std::to_string(count) + "\n";
+        for (std::size_t i = 0; i < count; ++i) job += valid[first + i] + "\n";
+        bool ok = send_all(fd, job.data(), job.size());
+        const std::uint64_t deadline = dlc_clock_ms() + 20000;
+        std::map<std::string, DlcState> batch;
+        for (std::size_t i = 0; ok && i < count; ++i)
+        {
+            const std::uint64_t now = dlc_clock_ms();
+            if ((stopping && stopping()) || now >= deadline) { ok = false; break; }
+            ok = read_line(fd, &buffer, &line, static_cast<int>(deadline - now));
+            if (ok) batch[valid[first + i]] = parse_dlc_reply(valid[first + i], line);
+        }
+        if (ok)
+        {
+            const auto now = dlc_clock_ms();
+            ok = now < deadline && read_line(fd, &buffer, &line, static_cast<int>(deadline - now)) && line == "OK";
+        }
+        ::close(fd);
+        if (stopping && stopping()) return result;
+        if (ok) for (const auto &answer : batch) result[answer.first] = answer.second;
+    }
+    return result;
 }
 
 void set_copy_helper(const std::string &elf_path, int loader_port, int helper_port)

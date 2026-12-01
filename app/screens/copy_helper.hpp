@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "concepts/dlc_status.hpp"
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -159,6 +160,10 @@ HelperInstall install_smb_with_helper(const std::string &ip, int port, std::uint
                                       const std::function<void(std::uint64_t, std::uint64_t, int)> &progress,
                                       const std::function<bool()> &stopping,
                                       const std::function<void()> &accepted = nullptr);
+
+// Read-only status query; service errors, old helpers and busy installs are Unknown.
+std::map<std::string, DlcState> query_dlc_with_helper(const std::vector<std::string> &ids,
+    const std::function<bool()> &stopping = nullptr);
 
 bool copy_helper_enabled();
 
