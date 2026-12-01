@@ -122,7 +122,7 @@ $(BUILD_DIR)/libsmb2/%.o: app/third_party/libsmb2/%.c app/third_party/libsmb2/co
 	@mkdir -p $(@D)
 	@$(CC) $(COPIER_SMB_FLAGS) -c -o $@ $<
 
-$(COPIER): $(COPIER_SRCS) $(COPIER_SMB_OBJS) $(BUILD_DIR)/toolchain.id | $(OUT_DIR)
+$(COPIER): app/screens/dlc_status_protocol.h $(COPIER_SRCS) $(COPIER_SMB_OBJS) $(BUILD_DIR)/toolchain.id | $(OUT_DIR)
 	$(CC) $(CFLAGS) $(COPIER_INCLUDES) -o $@ $(COPIER_SRCS) $(COPIER_SMB_OBJS) $(COPIER_LIBS)
 	@sha256sum $@
 
@@ -379,10 +379,10 @@ HOST_HELPER := build/host/helper
 HOST_COPIER := build/host/copier
 HOST_COPIER_SMB := $(call host_objs,$(addprefix $(APP_WORK)/$(LIBSMB2_DIR)/,$(LIBSMB2_OURS)) \
   $(addprefix $(APP_WORK)/$(LIBSMB2_DIR)/lib/,$(LIBSMB2_SRCS)))
-$(HOST_COPIER): tools/copier/copier.c $(HOST_COPIER_SMB)
+$(HOST_COPIER): tools/copier/copier.c $(HOST_COPIER_SMB) app/screens/dlc_status_protocol.h
 	@mkdir -p $(dir $@)
 	clang-18 -std=c11 -Wall -Wextra -Werror -O1 -D_DEFAULT_SOURCE -DCOPIER_HOST_TEST -pthread \
-	  -I$(APP_WORK)/$(LIBSMB2_DIR)/include -o $@ $^
+	  -I$(APP_WORK)/$(LIBSMB2_DIR)/include -o $@ $(filter-out %.h,$^)
 $(HOST_HELPER): tools/helper/helper.c
 	@mkdir -p $(@D)
 	clang-18 -std=c11 -Wall -Wextra -Werror -O1 -D_DEFAULT_SOURCE -DHELPER_HOST_TEST -o $@ $<
@@ -426,7 +426,7 @@ $(HOST_TRANSFER) $(HOST_PICKER) $(HOST_COUNT) $(HOST_FFPFSC) $(HOST_LOCK) $(HOST
 # and work folder each): run-transfer runs all three.
 TRANSFER_PARTS := run-transfer-1 run-transfer-2 run-transfer-3
 HOST_RUNS := run-installer run-release $(TRANSFER_PARTS) run-picker run-count run-ffpfsc run-lock \
-  run-queue run-delete run-smb run-smb-nas run-package-catalog run-pkg-reader
+  run-queue run-delete run-smb run-smb-nas run-package-catalog run-pkg-reader run-dlc-status run-dlc-helper-protocol run-dlc-helper-logic run-dlc-watcher
 .PHONY: $(HOST_RUNS) run-transfer
 run-installer: selftest $(HOST_INSTALLER)
 	python3 -u tests/test_installer.py
@@ -481,4 +481,22 @@ $(HOST_PKG_READER): $(call host_objs,$(PKG_READER_SRCS))
 	@mkdir -p $(@D)
 	clang++-18 -o $@ $^ -lpthread
 run-pkg-reader: $(HOST_PKG_READER)
+	$<
+
+# Installed-DLC selection and production helper control paths.
+build/host/test_dlc_status: tests/test_dlc_status.cpp app/screens/dlc_status.hpp app/screens/dlc_status_protocol.h
+	@mkdir -p $(@D)
+	clang++-18 -std=c++17 -Wall -Wextra -Werror -o $@ $<
+run-dlc-status: build/host/test_dlc_status
+	$<
+run-dlc-helper-protocol: $(HOST_COPIER)
+	python3 tests/test_dlc_status_protocol.py $(HOST_COPIER)
+run-dlc-helper-logic:
+	python3 tests/run_dlc_helper_logic.py clang++-18
+HOST_DLC_WATCHER := build/host/test_dlc_watcher
+DLC_WATCHER_SRCS := tests/test_dlc_watcher.cpp $(APP_WORK)/src/concepts/dlc_status.cpp
+$(HOST_DLC_WATCHER): $(call host_objs,$(DLC_WATCHER_SRCS))
+	@mkdir -p $(@D)
+	clang++-18 -o $@ $^ -lpthread
+run-dlc-watcher: $(HOST_DLC_WATCHER)
 	$<

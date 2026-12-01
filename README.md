@@ -158,7 +158,9 @@ NASBridge only reads from your NAS. It never changes or deletes anything there.
   update and individual DLC, use **Install all DLC**, or **Install everything**
   (base if not installed, selected update, all matching DLC). Nothing is
   preselected, and Install everything asks you to choose an update if any are
-  available. DLC installation status and package compatibility aren't verified.
+  available. DLC status is queried from the console when supported: Installed,
+  Not installed, or Unknown. **Install missing DLC** skips installed and unknown
+  items. Package compatibility and installed update versions aren't verified.
   Existing queued packages are skipped; a queue error reports how many packages
   were added before it stopped. Queue entries retain their individual progress.
   The connection test counts individual package files, while the library
@@ -242,3 +244,10 @@ Package detection now also uses CNT type, patch indicators and standard PS5 app
 metadata when a text category is absent. Unknown PKGs cannot match an installed
 base by title ID or offer base deletion. The format-3 cache forces a rescan.
 Small packages display KB/MB. See `docs/DLC-TYPE-FIX.md` for validation and limits.
+
+### Live DLC status
+
+The Updates and DLC screen shows live per-content-ID installation status, a
+Refresh action, and Install missing DLC. Status uses an optional native service;
+unavailable, failed, busy or stale checks remain Unknown. See
+`docs/INSTALLED-DLC.md` for limits, tests and the console validation steps.
