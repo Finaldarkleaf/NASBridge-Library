@@ -54,7 +54,8 @@ on package bytes, not a guarantee about final installer space requirements.
 Queue additions are not atomic: a later enqueue refusal reports the number
 already added. Existing queue order is retained.
 
-This does not detect installed DLC or the installed update version. Selecting
+Installed DLC status is now queried when the native service supports it; see
+`INSTALLED-DLC.md`. Installed update versions are not checked. Selecting
 all DLC again can reinstall packages. Conflicting DLC variants are not deduplicated.
 The inherited installer considers a package handed off once all bytes have
 been served; the PS5 can still be unpacking afterward. Dependency completion
