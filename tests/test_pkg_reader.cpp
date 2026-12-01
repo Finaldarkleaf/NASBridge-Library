@@ -39,7 +39,7 @@ std::string package(const std::string &param, std::uint32_t type = 1, std::uint3
     be32(b, cnt + 0x78, flags);
     be32(b, cnt + 0x10, marker ? 2 : 1);
     be32(b, cnt + 0x18, 0x100);
-    const std::string id = "EP0001-PPSA01575_00-AVATAR2VCSTRTR03X";
+    const std::string id = "EP0001-PPSA01575_00-AVATAR2VCSTRTR03";
     b.replace(cnt + 0x40, id.size(), id);
     be32(b, cnt + 0x100, 0x2000);
     be32(b, cnt + 0x110, 0x200);
