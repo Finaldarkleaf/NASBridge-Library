@@ -1,6 +1,7 @@
 // NASBridge - Conservative package relationships and version ordering.
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "pkg_type.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -155,7 +156,7 @@ int package_parent(const std::vector<Package> &packages, std::size_t child)
     for (std::size_t i = 0; i < packages.size(); ++i)
     {
         const auto &base = packages[i];
-        if (base.category.compare(0, 2, "gd") != 0 || base.title_id != part.title_id ||
+        if (!package_is_base(base.category) || base.title_id != part.title_id ||
             base.content_id.size() < 16 || base.content_id.substr(7, 9) != base.title_id ||
             base.content_id.substr(0, 7) != part.content_id.substr(0, 7))
             continue;

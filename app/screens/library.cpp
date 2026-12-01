@@ -116,7 +116,11 @@ Color from_tone(const float tone[3])
 std::string gigabytes(double gb)
 {
     char text[32];
-    std::snprintf(text, sizeof(text), "%.1f GB", gb);
+    if (gb > 0.0 && gb < 0.001)
+        std::snprintf(text, sizeof(text), "%.1f KB", gb * 1e6);
+    else if (gb > 0.0 && gb < 0.1)
+        std::snprintf(text, sizeof(text), "%.1f MB", gb * 1e3);
+    else std::snprintf(text, sizeof(text), "%.1f GB", gb);
     return text;
 }
 
@@ -905,6 +909,12 @@ class Library final : public app::Concept
                       : is_compressed_image_name(found.image_path) ? "ffpfsc image"
                       : is_package_name(found.image_path)          ? "Game package"
                                                                    : "exFAT image";
+        if (is_package_name(found.image_path))
+        {
+            if (found.category == "ac") game.format = "DLC package";
+            else if (found.category == "gp") game.format = "Update package";
+            else if (found.category.empty()) game.format = "Unclassified package";
+        }
         game.label = game.format;
         if (is_package_name(found.image_path) && found.category.empty())
             game.label = "Package type unknown - not grouped";
@@ -1256,7 +1266,8 @@ class Library final : public app::Concept
     // Those never count as on the PS5 (they can always be queued).
     const SmpGame *ps5_game(const Game &game) const
     {
-        if (game.title_id.empty() || is_addition(game))
+        if (game.title_id.empty() || is_addition(game) ||
+            (is_package(game) && !package_is_base(game.source.category)))
             return nullptr;
         for (const SmpGame &smp : space_.games)
             if (smp.title_id == game.title_id && drive_connected(space_, smp.path))
@@ -1423,6 +1434,8 @@ class Library final : public app::Concept
             open_places(feedback);
             return;
         case Command::remove:
+            if (is_package(game) && !package_is_base(game.source.category))
+            { notice("Only a recognized base game can be deleted here"); return; }
             open_confirm(command, game, feedback);
             return;
         case Command::unqueue:
@@ -1566,6 +1579,8 @@ class Library final : public app::Concept
         }
         else
         {
+            if (is_package(game) && !package_is_base(game.source.category))
+            { notice("Package type is not a base game; delete refused"); return; }
             ok = transfers_.remove_installed(game.title_id, game.source.entry, game.title, &why);
         }
         queue_ = transfers_.queue();

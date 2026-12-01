@@ -3420,7 +3420,7 @@ bool Transfers::enqueue(const Connection &connection, const NasGame &game, const
     }
     // The library marks updates and add-ons in the title (nas_library.cpp).
     plan.package_base = plan.package && !on_ps5 && !game.title_id.empty() &&
-                        game.category.compare(0, 2, "gd") == 0;
+                        package_is_base(game.category);
     plan.source = copy_source(connection, game);
     plan.destination = destination;
     plan.name = plan.package ? package_queue_name(game.image_path) : copy_name(game);

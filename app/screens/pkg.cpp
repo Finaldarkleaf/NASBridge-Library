@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "concepts/pkg.hpp"
+#include "concepts/pkg_type.hpp"
+#include "concepts/json_scan.hpp"
 
 #include "concepts/nas_library.hpp" // read_param_json
 
@@ -118,6 +120,7 @@ bool PkgReader::open(PkgInfo *info, std::string *why)
         return false;
     }
     std::uint64_t cnt = 0;
+    bool lih = false;
     if (head.compare(0, 4, "\x7F" "CNT") == 0)
     {
         cnt = 0;
@@ -125,6 +128,7 @@ bool PkgReader::open(PkgInfo *info, std::string *why)
     else if (head.compare(0, 4, "\x7F" "FIH") == 0 || head.compare(0, 4, "\x7F" "LIH") == 0)
     {
         info->ps5 = true;
+        lih = head[1] == 'L';
         cnt = le64(head, head[1] == 'F' ? 0x58 : 0x30);
         if (cnt < 0x80)
         {
@@ -172,6 +176,7 @@ bool PkgReader::open(PkgInfo *info, std::string *why)
         }
 
     std::string param_sfo;
+    bool patch_entries = false;
     for (std::uint32_t i = 0; i < count; ++i)
     {
         const std::size_t at = std::size_t(i) * 32;
@@ -180,6 +185,9 @@ bool PkgReader::open(PkgInfo *info, std::string *why)
         const std::uint32_t flags = be32(entries, at + 8);
         const PkgPart part{cnt + be32(entries, at + 16), be32(entries, at + 20)};
         const std::string name = name_at < names.size() ? printable(names, name_at, 64) : "";
+        if (id == 0x1008 || id == 0x0407 || id == 0x0408 ||
+            name == "app/playgo-chunk.dat" || name == "target-deltainfo.dat" ||
+            name == "origin-deltainfo.dat") patch_entries = true;
         if ((flags & kEncrypted) != 0 || part.size == 0)
             continue;
         // A param that is there but can't be read (the connection dropped)
@@ -214,24 +222,22 @@ bool PkgReader::open(PkgInfo *info, std::string *why)
         info->title = game.title;
         info->title_id = game.title_id;
         info->version = game.version;
-        // "category": "gd" a game, "gp" a patch, "ac" an add-on.
-        const std::size_t key = info->param.find("\"category\"");
-        if (key != std::string::npos)
-        {
-            const std::size_t open = info->param.find('"', info->param.find(':', key) + 1);
-            const std::size_t close = open == std::string::npos ? open : info->param.find('"', open + 1);
-            if (close != std::string::npos && close - open <= 8)
-                info->category = info->param.substr(open + 1, close - open - 1);
-        }
+        const char *from = info->param.data(), *to = from + info->param.size();
+        info->category = json_text(from, to, "category");
+        // Some PS5 metadata uses a string applicationCategoryType instead.
+        if (info->category.empty())
+            info->category = json_text(from, to, "applicationCategoryType");
+
     }
     else if (!param_sfo.empty())
     {
         read_param_sfo(param_sfo, info);
     }
-    // A patch: the CNT header's content flags (0x78) carry it on both.
-    const std::uint32_t content_flags = be32(header, 0x78);
-    if (info->category.empty() && (content_flags & 0x40100000u) != 0)
-        info->category = "gp";
+    const char *from = info->param.data(), *to = from + info->param.size();
+    const bool base_metadata = json_value(from, to, "applicationDrmType") ||
+        json_value(from, to, "applicationCategoryType") || json_value(from, to, "contentBadgeType");
+    info->category = classify_package(info->ps5, lih, be32(header, 0x04), be32(header, 0x78),
+        patch_entries, !info->param.empty(), base_metadata, info->category);
     if (info->title_id.empty() && info->content_id.size() >= 16)
         info->title_id = info->content_id.substr(7, 9); // "UP0000-PPSA01234_00-..."
     return true;
