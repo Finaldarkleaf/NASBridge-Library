@@ -343,7 +343,7 @@ PICKER_SRCS := tests/test_folder_picker.cpp $(LIBSMB2_HOST) \
 HOST_COUNT := build/host/test_game_count
 COUNT_SRCS := tests/test_game_count.cpp $(LIBSMB2_HOST) \
   $(addprefix $(APP_WORK)/src/concepts/,nas_probe.cpp http.cpp connection.cpp nas_library.cpp \
-    library_cache.cpp exfat.cpp pfs.cpp ufs2.cpp ffpfsc.cpp pkg.cpp png.cpp nas.cpp) \
+    library_cache.cpp exfat.cpp pfs.cpp ufs2.cpp ffpfsc.cpp pkg.cpp json_scan.cpp png.cpp nas.cpp) \
   $(APP_WORK)/src/core/save_file.cpp $(APP_WORK)/src/third_party/stb_image/stb_image.c
 
 # Compressed images (.ffpfsc): the readers on images made by MkPFS and Dump
@@ -351,7 +351,7 @@ COUNT_SRCS := tests/test_game_count.cpp $(LIBSMB2_HOST) \
 HOST_FFPFSC := build/host/test_ffpfsc
 FFPFSC_SRCS := tests/test_ffpfsc.cpp $(LIBSMB2_HOST) \
   $(addprefix $(APP_WORK)/src/concepts/,nas_probe.cpp http.cpp connection.cpp nas_library.cpp \
-    library_cache.cpp exfat.cpp pfs.cpp ufs2.cpp ffpfsc.cpp pkg.cpp png.cpp nas.cpp) \
+    library_cache.cpp exfat.cpp pfs.cpp ufs2.cpp ffpfsc.cpp pkg.cpp json_scan.cpp png.cpp nas.cpp) \
   $(APP_WORK)/src/core/save_file.cpp $(APP_WORK)/src/third_party/stb_image/stb_image.c
 FFPFSC_FIXTURES := build/host/ffpfsc-fixtures
 
@@ -426,7 +426,7 @@ $(HOST_TRANSFER) $(HOST_PICKER) $(HOST_COUNT) $(HOST_FFPFSC) $(HOST_LOCK) $(HOST
 # and work folder each): run-transfer runs all three.
 TRANSFER_PARTS := run-transfer-1 run-transfer-2 run-transfer-3
 HOST_RUNS := run-installer run-release $(TRANSFER_PARTS) run-picker run-count run-ffpfsc run-lock \
-  run-queue run-delete run-smb run-smb-nas run-package-catalog
+  run-queue run-delete run-smb run-smb-nas run-package-catalog run-pkg-reader
 .PHONY: $(HOST_RUNS) run-transfer
 run-installer: selftest $(HOST_INSTALLER)
 	python3 -u tests/test_installer.py
@@ -468,8 +468,17 @@ clean:
 	rm -rf $(BUILD_DIR) build/host $(APP_WORK) $(KIT_WORK) $(INSTALLER) $(HELPER) $(COPIER) $(OUT_DIR)/NASBridge-*.elf $(OUT_DIR)/app $(OUT_DIR)/snapshots $(OUT_DIR)/kit-lab $(OUT_DIR)/kit-snapshots
 
 # Pure package discovery, matching and install-order tests (no UI/NAS needed).
-build/host/test_package_catalog: tests/test_package_catalog.cpp app/screens/package_catalog.hpp
+build/host/test_package_catalog: tests/test_package_catalog.cpp app/screens/package_catalog.hpp app/screens/pkg_type.hpp
 	@mkdir -p $(@D)
 	clang++-18 -std=c++17 -Wall -Wextra -Werror -o $@ $<
 run-package-catalog: build/host/test_package_catalog
+	$<
+
+# Exercises the production PKG reader on synthesized PS5 headers and metadata.
+HOST_PKG_READER := build/host/test_pkg_reader
+PKG_READER_SRCS := tests/test_pkg_reader.cpp $(filter-out tests/test_game_count.cpp,$(COUNT_SRCS))
+$(HOST_PKG_READER): $(call host_objs,$(PKG_READER_SRCS))
+	@mkdir -p $(@D)
+	clang++-18 -o $@ $^ -lpthread
+run-pkg-reader: $(HOST_PKG_READER)
 	$<

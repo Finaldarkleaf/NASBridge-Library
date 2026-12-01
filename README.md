@@ -228,10 +228,17 @@ by Sony Interactive Entertainment.
 
 ## Custom package-grouping source build
 
-This source modification has not been built or tested on a PS5. The standalone
+The preceding source version built on GitHub and ran on the user's PS5. This correction still needs a new build and console test. The standalone
 package discovery/matching/selection tests pass on the development computer.
 The full app build, existing Linux integration suites, and rendered interface
 still need validation in the project's Docker environment. See
 `docs/PACKAGE-GROUPING.md` for behavior, test instructions and console checks.
-The library cache format changes to version 2, triggering a fresh scan. Saved
+The library cache format changes to version 3, triggering a fresh scan. Saved
 connection settings are unchanged. The server's files are read only.
+
+### DLC package-type correction
+
+Package detection now also uses CNT type, patch indicators and standard PS5 app
+metadata when a text category is absent. Unknown PKGs cannot match an installed
+base by title ID or offer base deletion. The format-3 cache forces a rescan.
+Small packages display KB/MB. See `docs/DLC-TYPE-FIX.md` for validation and limits.
