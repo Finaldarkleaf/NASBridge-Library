@@ -91,7 +91,10 @@
 
 #ifndef COPIER_HOST_TEST
 #include <ps5/kernel.h>
+#include <dlfcn.h>
 #endif
+
+#include "../../app/screens/dlc_status_protocol.h"
 
 #define COPIER_PORT_DEFAULT 9147
 #define PROTO "NBC1"
@@ -2668,22 +2671,23 @@ int sceAppInstUtilInitialize(void);
 int sceAppInstUtilInstallByPackage(appinst_meta_t *meta, appinst_pkg_t *info,
                                    appinst_playgo_t *playgo);
 
+static int g_appinst_ready;
+
 /* Asks the installer for the package at `uri`: 0 or the installer's code. */
 static int system_install(const char *uri, const char *title) {
-  static int ready;
   static appinst_meta_t meta;
   static appinst_pkg_t info;
   static appinst_playgo_t playgo; /* kept: the installer may read them later */
   uint64_t saved;
   int rc;
-  if (!ready) {
+  if (!g_appinst_ready) {
     saved = kernel_get_ucred_authid(getpid());
     kernel_set_ucred_authid(getpid(), INSTALL_AUTHID);
     call_begin();
     (void)sceAppInstUtilInitialize(); /* an install it refuses says why */
     call_end();
     kernel_set_ucred_authid(getpid(), saved);
-    ready = 1;
+    g_appinst_ready = 1;
   }
   memset(&meta, 0, sizeof meta);
   memset(&info, 0, sizeof info);
@@ -3072,6 +3076,73 @@ fail:
   return 0;
 }
 
+/* Read-only DLC status. Optional lookup avoids an unresolved import on firmware
+ * or SDKs which do not expose this function. AppInstUtil is already linked and
+ * loaded at helper startup; no additional system module is introduced. */
+static int dlc_query_state(const char *cid) {
+#ifdef COPIER_HOST_TEST
+  const char *prefix = getenv("NB_TEST_PREFIX");
+  char path[600];
+  int state = NB_DLC_UNKNOWN;
+  FILE *file;
+  if (!prefix) return NB_DLC_UNKNOWN;
+  snprintf(path, sizeof path, "%s/dlc-status/%s", prefix, cid);
+  file = fopen(path, "r");
+  if (!file) return NB_DLC_UNKNOWN;
+  if (fscanf(file, "%d", &state) != 1) state = NB_DLC_UNKNOWN;
+  fclose(file);
+  return nb_dlc_api_state(0, state);
+#else
+  typedef int (*status_fn)(const char *, int *);
+  static void *module;
+  static status_fn status;
+  static int resolved;
+  uint64_t saved;
+  int rc = -1, value = -1;
+  if (!g_watchdog) return NB_DLC_UNKNOWN;
+  saved = kernel_get_ucred_authid(getpid());
+  if (!saved) return NB_DLC_UNKNOWN;
+  kernel_set_ucred_authid(getpid(), INSTALL_AUTHID);
+  if (kernel_get_ucred_authid(getpid()) != INSTALL_AUTHID) {
+    kernel_set_ucred_authid(getpid(), saved);
+    return NB_DLC_UNKNOWN;
+  }
+  call_begin();
+  if (!resolved) {
+    module = dlopen("/system/common/lib/libSceAppInstUtil.sprx", RTLD_LAZY);
+    if (module) status = (status_fn)dlsym(module, "sceAppInstUtilGetAddcontInstalledStatus");
+    resolved = 1;
+  }
+  if (status) {
+    if (!g_appinst_ready && sceAppInstUtilInitialize() == 0) g_appinst_ready = 1;
+    if (g_appinst_ready) rc = status(cid, &value);
+  }
+  call_end();
+  kernel_set_ucred_authid(getpid(), saved);
+  return nb_dlc_api_state(rc, value);
+#endif
+}
+
+static void run_dlc_query(int ctl, const char *line) {
+  char *end;
+  unsigned long count = strtoul(line + sizeof NB_DLC_PROTO, &end, 10), i;
+  char ids[NB_DLC_BATCH][64];
+  int busy;
+  if (*end || count == 0 || count > NB_DLC_BATCH) {
+    send_line(ctl, "ERR invalid DLC count"); return;
+  }
+  for (i = 0; i < count; ++i)
+    if (recv_line(ctl, ids[i], sizeof ids[i]) != 0 || !nb_dlc_content_id_valid(ids[i])) {
+      send_line(ctl, "ERR invalid DLC content ID"); return;
+    }
+  /* run_job accepts requests serially. An install already running has its own
+   * thread; avoid both AppInst calls and credential changes until it is idle. */
+  busy = install_active();
+  for (i = 0; i < count; ++i)
+    send_line(ctl, "D\t%s\t%d", ids[i], busy ? NB_DLC_UNKNOWN : dlc_query_state(ids[i]));
+  send_line(ctl, "OK");
+}
+
 static int run_job(int ctl) {
   char line[MAX_FILE + 128], *field[7], *save = NULL, *request = NULL;
   char ip[64], path[MAX_FILE];
@@ -3111,6 +3182,10 @@ static int run_job(int ctl) {
   }
   if (strncmp(line, INSTALL_PROTO "\t", sizeof INSTALL_PROTO) == 0) {
     kept = run_install(ctl, line);
+    goto out;
+  }
+  if (strncmp(line, NB_DLC_PROTO "\t", sizeof NB_DLC_PROTO) == 0) {
+    run_dlc_query(ctl, line);
     goto out;
   }
   if (strncmp(line, QUIT_PROTO, 4) == 0) {
