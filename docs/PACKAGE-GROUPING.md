@@ -3,11 +3,10 @@
 ## Status
 
 Experimental source changes based on the uploaded `nasbridge-0.8.0-beta.20.zip`.
-This is not an installable PS5 release. The modified full app has not been
-compiled, rendered or run on a console. The pinned interface library could not
+This is not an installable PS5 release. The preceding version built on GitHub and ran on the user's PS5. This correction still needs a new build and console test. The pinned interface library could not
 be fetched in this development session; Docker and WSL are not installed.
 
-28 native C++ checks passed for the shared discovery, matching, version sorting,
+28 catalogue and 36 reader native C++ checks passed for the shared discovery, matching, version sorting,
 queue identity and package-selection code. Linux integration expectations have
 been updated, but those suites have not been run here.
 
@@ -24,11 +23,11 @@ up to 12 folder levels below the configured root and at most 4096 directories,
 including the root. Hidden entries and `sce_sys` directories are skipped.
 Unreadable folders or limits produce a visible "Package scan incomplete" tile.
 
-Matching requires an explicit `gd` base category, a matching nonempty title ID,
+Matching requires a recognized base package, a matching nonempty title ID,
 consistent title IDs inside the content IDs, the same first seven content-ID
 characters (publisher/region prefix), and exactly one base candidate. Updates
-use `gp` categories and DLC uses `ac`/`al`. This builds on the existing package
-reader; it does not add support for unrecognized metadata schemas. Filenames,
+use `gp` categories and DLC uses `ac`/`al`. The reader also uses CNT types, patch entries and standard app fields when the
+text category is absent; see `DLC-TYPE-FIX.md`. Unsupported metadata stays unknown. Filenames,
 directory proximity and file size never establish a package relationship.
 
 Matched additions are hidden from the cover grid and shown under the base's
@@ -64,7 +63,7 @@ testing must confirm the system handles consecutive base/update/DLC requests.
 The NAS files are never modified. Add-on cancellation cannot authorize removing
 the base game by its shared title ID.
 
-The library cache changes to format version 2 and will be rebuilt. Connection
+The library cache changes to format version 3 and will be rebuilt. Connection
 settings and the original ZIP are retained. Install queue names for new PKG
 installs use a hash of the relative path, allowing files named `DLC.pkg` in
 different directories to coexist. Existing saved queue entries keep their old names.
