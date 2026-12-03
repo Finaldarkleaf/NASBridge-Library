@@ -1,25 +1,62 @@
 # NASBridge Plus for PS5
 
-A native PS5 homebrew app to browse and install games from your NAS.
+Browse your NAS game library on PS5, install packages, and manage updates and DLC
+from each game's page. Supports SMB and WebDAV shares, with a controller-friendly
+interface and an installation/copy queue.
 
-NASBridge Plus is a modified fork based on PSBrew's NASBridge 0.8.0-beta.20.
-Original authorship and third-party credits are retained. See [CHANGELOG.md](CHANGELOG.md)
-for the Plus changes, tested behavior and known limitations.
+NASBridge Plus is a modified fork based on
+[PSBrew's NASBridge 0.8.0-beta.20](https://github.com/PSBrew/nasbridge), building on
+the work of the [original NASBridge contributors](https://github.com/J7mbo/nasbridge-ps5).
+Original credits and licenses are preserved.
 
-![Library](docs/screenshots/nasbridge.png)
+**Current release: 0.8.1 · Games tab.** Launching in Games, package grouping,
+installation, installed-DLC detection and the SMB folder-transfer fix have been
+confirmed working on the tester's PS5. Media-tab support is postponed following
+launch failures during testing.
 
-![Download queue](docs/screenshots/downloadqueue.png)
+[Download a release](https://github.com/Finaldarkleaf/NASBridge-Plus/releases)
+· [Changelog](CHANGELOG.md)
 
-![Game page](docs/screenshots/gamescreen.png)
+## What's new in Plus
 
-![Settings](docs/screenshots/settings.png)
+- **A cleaner library:** matching updates and DLC sit under their base game.
+- **Per-game Updates and DLC menu:** choose one update and individual add-ons.
+- **Batch installation:** Install all DLC, Install everything, or Install missing DLC.
+  Install everything queues the base game first when needed, then the selected update
+  and matching DLC.
+- **DLC status checks:** see installed add-ons and refresh their status. Unconfirmed
+  results stay Unknown; Install missing DLC skips those results.
+- **Recursive discovery:** find packages and extracted games in nested folders.
+- **Folder-game fixes:** correct game paths and sizes, plus more reliable SMB copies.
+
+## Screenshots
+
+### Game library
+
+![NASBridge Plus library with installed filters, game covers and package sizes](docs/screenshots/plus-library.png)
+
+Browse base games with All, Not installed and Installed filters. Matching updates
+and DLC are grouped inside the game's page instead of filling the library.
+
+### Game details
+
+![Game details with the Updates and DLC button selected](docs/screenshots/plus-game-details.png)
+
+Open **Updates and DLC** from a matching base game's details page.
+
+### Updates, DLC and installation status
+
+![Updates and DLC menu showing batch installation options and 22 installed add-ons](docs/screenshots/plus-updates-dlc.png)
+
+Select packages individually, install all DLC, or queue everything. The status
+summary and individual rows show which matching DLC the console confirms installed.
 
 ## What it does
 
 - **Browses your NAS over WebDAV or SMB**. Your games show up as a library with 
   their names, covers and
   sizes, read from each game's `sce_sys` folder. Game folders are found up to
-  four folders down, and `.exfat` and `.ffpfsc` images and `.pkg` packages
+  12 folder levels down, and `.exfat` and `.ffpfsc` images and `.pkg` packages
   are read without downloading them.
 - **Copies games to the PS5.** Queue as many as you like. The queue can be
   reordered, paused and resumed, and it picks up where it left off if
@@ -29,9 +66,9 @@ for the Plus changes, tested behavior and known limitations.
   Games on a drive show as installed while it's plugged in and disappear when
   it's unplugged. If the drive is unplugged mid-copy, the queue pauses and
   carries on by itself when it's plugged back in.
-- **Copies quickly.** Big files are fetched over several connections at once.
-  Folders of thousands of small files go through a helper payload that
-  fetches many at a time.
+- **Transfers through helper payloads.** SMB folder games use one persistent
+  connection across small and large files to avoid repeated sign-ins. Other
+  transfer paths retain their connection settings.
 - **Adds copied games to the home screen.** It asks ShadowMountPlus to pick
   each game up as soon as it's copied.
 - **Deletes games from the PS5.** The game is removed from the home screen and
@@ -64,14 +101,15 @@ for the Plus changes, tested behavior and known limitations.
 - Only to build it yourself: a Mac or Linux machine with Docker (Docker
   Desktop or OrbStack) and `make`.
 
-Tested on a PS5 on firmware 13.60.
+The upstream README reports firmware 13.60 testing. The Plus tester has confirmed
+the features listed above; this is not a claim of testing on every firmware.
 
 ## Install
 
 1. Make sure you have ShadowMountPlus 1.7beta6-fix2 or newer, from its
    [releases](https://github.com/drakmor/ShadowMountPlus/releases).
-2. Download `NASBridge-Plus-<version>.elf` from your fork's
-   **Releases** page, or the artifact from a successful **Actions** build.
+2. Download `NASBridge-Plus-<version>.elf` from [Releases](https://github.com/Finaldarkleaf/NASBridge-Plus/releases),
+   or the artifact from a successful **Actions** build.
 3. Send it to the ELF loader the same way, with any payload sender, such as
    [ps5upload](https://github.com/phantomptr/ps5upload). From a Mac or Linux
    terminal, this works too:
@@ -118,16 +156,17 @@ and use `make uninstall PS5_HOST=192.168.1.123` to fully remove it.
 2. Press **Options** to open Settings, enter your NAS's address, user name
    and password, and choose the folder your games are in. **Test
    connection** checks it all and counts the games it finds.
-3. Pick a game and choose **Download to PS5**. The queue panel shows progress,
-   speed and time left.
-4. When a copy finishes, the game appears on the home screen.
+3. Open a game. Use **Install on PS5** for a package or the copy/download action
+   for a folder game. Open **Updates and DLC** to select matching add-ons or an update.
+4. Watch the queue for progress, speed and time left. Copied games are picked up
+   by ShadowMountPlus; packages use the PS5's package installer.
 
 Your NAS's games folder can hold:
 
 | Layout | Example |
 | --- | --- |
 | A game folder | `Games/Astro Bot/sce_sys/...` |
-| A game folder nested inside others (up to 4 levels) | `Games/Astro Bot/dump/PPSA01234-app/sce_sys/...` |
+| A game folder nested inside others (up to 12 levels) | `Games/Astro Bot/dump/PPSA01234-app/sce_sys/...` |
 | An `.exfat` image, on its own or in a folder | `Games/Astro Bot.exfat` |
 | A compressed `.ffpfsc` image (holding an `.exfat`, `.ffpkg` or `.ffpfs`), on its own or in a folder | `Games/Astro Bot.ffpfsc` |
 | A game package (`.pkg`, PS5 or PS4), on its own or in a folder | `Games/Astro Bot.pkg` |
@@ -139,9 +178,10 @@ NASBridge only reads from your NAS. It never changes or deletes anything there.
 - **Deleting big games takes a while.** The PS5 deletes files at around 200
   per second however it's asked, so a game of 50,000 files takes about four
   minutes. The game leaves the home screen at the start.
-- **Copy speed depends on your NAS.** A NAS with a single spinning disk is
-  slowest on folders of many small files. If copies make it struggle, lower
-  the connection counts in Settings.
+- **Copy speed depends on your NAS and network.** Folders with many small files
+  can be slower. SMB folder copies use a single persistent connection regardless
+  of the parallel-transfer settings. Completed files are retained after an
+  interruption; a partially copied file may restart from the beginning.
 - **`.ffpfsc` images are copied as they are.** They stay compressed on the
   PS5, and ShadowMountPlus mounts them (its support for them is still
   experimental). Images made by MkPFS and Dump Forge are read, with an
@@ -232,50 +272,18 @@ own licences; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 NASBridge is an independent homebrew project, not affiliated with or endorsed
 by Sony Interactive Entertainment.
 
-## Custom package-grouping source build
+## Known limitations
 
-The preceding source version built on GitHub and ran on the user's PS5. This correction still needs a new build and console test. The standalone
-package discovery/matching/selection tests pass on the development computer.
-The full app build, existing Linux integration suites, and rendered interface
-still need validation in the project's Docker environment. See
-`docs/PACKAGE-GROUPING.md` for behavior, test instructions and console checks.
-The library cache format changes to version 4, triggering a fresh scan. Saved
-connection settings are unchanged. The server's files are read only.
+- Uninstalled DLC may show **Unknown**. **Install missing DLC** only queues DLC
+  confirmed missing; unknown results can still be selected manually.
+- Installed update versions and DLC compatibility are not verified. Matching
+  requires consistent package identifiers and a unique recognized base package.
+- Unknown or ambiguous packages remain separate library entries.
+- An interrupted folder transfer keeps completed files, but the current partial
+  file may restart. PKG installs follow the separate pause/resume behavior above.
+- The app uses the **Games tab**. Media-tab support is not part of the working release.
 
-### DLC package-type correction
-
-Package detection now also uses CNT type, patch indicators and standard PS5 app
-metadata when a text category is absent. Unknown PKGs cannot match an installed
-base by title ID or offer base deletion. The format-3 cache forces a rescan.
-Small packages display KB/MB. See `docs/DLC-TYPE-FIX.md` for validation and limits.
-
-### Live DLC status
-
-The Updates and DLC screen shows live per-content-ID installation status, a
-Refresh action, and Install missing DLC. Status uses an optional native service;
-unavailable, failed, busy or stale checks remain Unknown. See
-`docs/INSTALLED-DLC.md` for limits, tests and the console validation steps.
-
-### Extracted folder-game correction
-
-Extracted games nested in collection folders are discovered individually (up to
-12 folder levels / 4096 directories). Identity, displayed path and size refer to
-the actual folder holding `sce_sys`; copy planning uses that same source.
-The format-4 cache discards sizes previously measured from collection folders.
-See `docs/FOLDER-GAME-FIX.md`.
-
-### SMB folder-copy stability
-
-SMB extracted-game copies now use one persistent helper sign-in across both
-small and large files. Connection-limit errors receive a 30-second cooldown.
-PKG installation and WebDAV settings are unchanged. See
-`docs/SMB-FOLDER-STABILITY.md` for retry and resume behavior.
-
-### NASBridge Plus 0.8.1: name and Media category
-
-The app title, in-app display text and installer notifications now say NASBridge
-Plus. Release builds produce `NASBridge-Plus-0.8.1.elf`. The title ID and saved-data
-paths remain the same for in-place updates. The descriptor requests Media placement
-(`applicationCategoryType` 65536, badge 2, no gameIntent or amm block). This name/Media change
-still needs console validation; an existing registered tile can retain cached name
-or category. See `docs/PLUS-MEDIA-UPGRADE.md` before migrating an existing tile.
+Implementation and testing notes: [package grouping](docs/PACKAGE-GROUPING.md),
+[DLC detection](docs/DLC-TYPE-FIX.md), [DLC status](docs/INSTALLED-DLC.md),
+[folder discovery](docs/FOLDER-GAME-FIX.md), and
+[SMB folder transfers](docs/SMB-FOLDER-STABILITY.md).
