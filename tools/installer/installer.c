@@ -648,6 +648,14 @@ static int refresh_appmeta(const char *name, const char *dest) {
     snprintf(to, sizeof to, "%s/%s", meta, if_there[i]);
     if (exists(from) && exists(to) && copy_file(from, to) == 0) copied++;
   }
+  /* Refresh only this app's cached descriptor. Do not change any other
+   * title's metadata or directly edit the PS5's application databases.
+   * The system may still require re-registration to change an existing tab. */
+  if (strcmp(name, "LAPY62737") == 0) {
+    snprintf(from, sizeof from, "%s/sce_sys/param.json", dest);
+    snprintf(to, sizeof to, "%s/param.json", meta);
+    if (exists(from)) (void)copy_file(from, to);
+  }
   return copied;
 }
 
@@ -699,7 +707,7 @@ int main(void) {
   kernel_set_proc_rootdir(getpid(), kernel_get_root_vnode());
 #endif
 
-  notify("Installing NASBridge " NASBRIDGE_VERSION "...");
+  notify("Installing NASBridge Plus " NASBRIDGE_VERSION "...");
   g_err[0] = '\0';
   rc = embedded_open();
   if (rc == 0) rc = run_install(-1, &files, &bytes, &pictures);
@@ -710,12 +718,12 @@ int main(void) {
   if (rc == 0) {
     ask_smp_scan();
     if (g_replaced)
-      snprintf(line, sizeof line, "NASBridge updated to " NASBRIDGE_VERSION);
+      snprintf(line, sizeof line, "NASBridge Plus updated to " NASBRIDGE_VERSION);
     else
       snprintf(line, sizeof line,
-               "NASBridge " NASBRIDGE_VERSION " installed. It appears on the home screen shortly.");
+               "NASBridge Plus " NASBRIDGE_VERSION " installed. It appears on the home screen shortly.");
   } else {
-    snprintf(line, sizeof line, "NASBridge " NASBRIDGE_VERSION " wasn't installed: %s",
+    snprintf(line, sizeof line, "NASBridge Plus " NASBRIDGE_VERSION " wasn't installed: %s",
              g_err[0] ? g_err : "unknown error");
   }
   notify(line);
@@ -793,11 +801,11 @@ int main(void) {
 
   fd = listen_once(port);
   if (fd == -2) {
-    notify("NASBridge installer: nothing connected, closed");
+    notify("NASBridge Plus installer: nothing connected, closed");
     return 1;
   }
   if (fd < 0) {
-    notify("NASBridge installer: could not open its port");
+    notify("NASBridge Plus installer: could not open its port");
     return 1;
   }
 
@@ -810,11 +818,11 @@ int main(void) {
   rmdir(line);
   if (rc == 0 && g_uninstalling) {
     send_line(fd, "OK uninstalled\n");
-    notify("NASBridge uninstalled");
+    notify("NASBridge Plus uninstalled");
   } else if (rc == 0) {
     snprintf(line, sizeof line, "OK %u %llu %d\n", files, (unsigned long long)bytes, pictures);
     send_line(fd, line);
-    notify("NASBridge installed");
+    notify("NASBridge Plus installed");
   } else {
     snprintf(line, sizeof line, "ERR %s\n", g_err[0] ? g_err : "unknown error");
     send_line(fd, line);
