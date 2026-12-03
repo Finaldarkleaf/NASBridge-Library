@@ -64,7 +64,7 @@ testing must confirm the system handles consecutive base/update/DLC requests.
 The NAS files are never modified. Add-on cancellation cannot authorize removing
 the base game by its shared title ID.
 
-The library cache changes to format version 3 and will be rebuilt. Connection
+The library cache changes to format version 4 and will be rebuilt. Connection
 settings and the original ZIP are retained. Install queue names for new PKG
 installs use a hash of the relative path, allowing files named `DLC.pkg` in
 different directories to coexist. Existing saved queue entries keep their old names.
