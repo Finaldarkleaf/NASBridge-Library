@@ -426,7 +426,7 @@ $(HOST_TRANSFER) $(HOST_PICKER) $(HOST_COUNT) $(HOST_FFPFSC) $(HOST_LOCK) $(HOST
 # and work folder each): run-transfer runs all three.
 TRANSFER_PARTS := run-transfer-1 run-transfer-2 run-transfer-3
 HOST_RUNS := run-installer run-release $(TRANSFER_PARTS) run-picker run-count run-ffpfsc run-lock \
-  run-queue run-delete run-smb run-smb-nas run-package-catalog run-pkg-reader run-dlc-status run-dlc-helper-protocol run-dlc-helper-logic run-dlc-watcher
+  run-queue run-delete run-smb run-smb-nas run-package-catalog run-pkg-reader run-dlc-status run-dlc-helper-protocol run-dlc-helper-logic run-dlc-watcher run-folder-games
 .PHONY: $(HOST_RUNS) run-transfer
 run-installer: selftest $(HOST_INSTALLER)
 	python3 -u tests/test_installer.py
@@ -499,4 +499,11 @@ $(HOST_DLC_WATCHER): $(call host_objs,$(DLC_WATCHER_SRCS))
 	@mkdir -p $(@D)
 	clang++-18 -o $@ $^ -lpthread
 run-dlc-watcher: $(HOST_DLC_WATCHER)
+	$<
+
+# Extracted games must use their own roots, even inside collection directories.
+build/host/test_folder_games: tests/test_folder_games.cpp app/screens/folder_games.hpp
+	@mkdir -p $(@D)
+	clang++-18 -std=c++17 -Wall -Wextra -Werror -o $@ $<
+run-folder-games: build/host/test_folder_games
 	$<

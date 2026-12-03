@@ -235,7 +235,7 @@ package discovery/matching/selection tests pass on the development computer.
 The full app build, existing Linux integration suites, and rendered interface
 still need validation in the project's Docker environment. See
 `docs/PACKAGE-GROUPING.md` for behavior, test instructions and console checks.
-The library cache format changes to version 3, triggering a fresh scan. Saved
+The library cache format changes to version 4, triggering a fresh scan. Saved
 connection settings are unchanged. The server's files are read only.
 
 ### DLC package-type correction
@@ -251,3 +251,11 @@ The Updates and DLC screen shows live per-content-ID installation status, a
 Refresh action, and Install missing DLC. Status uses an optional native service;
 unavailable, failed, busy or stale checks remain Unknown. See
 `docs/INSTALLED-DLC.md` for limits, tests and the console validation steps.
+
+### Extracted folder-game correction
+
+Extracted games nested in collection folders are discovered individually (up to
+12 folder levels / 4096 directories). Identity, displayed path and size refer to
+the actual folder holding `sce_sys`; copy planning uses that same source.
+The format-4 cache discards sizes previously measured from collection folders.
+See `docs/FOLDER-GAME-FIX.md`.
