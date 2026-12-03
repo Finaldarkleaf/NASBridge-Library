@@ -82,7 +82,7 @@ def modes_ok(path):
                 return False
     return True
 check("installed files and folders are 0777", modes_ok(dest))
-check("installer exits 0 and notifies", p.returncode == 0 and "NASBridge installed" in p.stdout.read())
+check("installer exits 0 and notifies", p.returncode == 0 and "NASBridge Plus installed" in p.stdout.read())
 check("no staging leftovers", leftovers(prefix) == [], str(leftovers(prefix)))
 check("empty staging folder removed", not os.path.exists(os.path.join(prefix, "data/nasbridge/staging")))
 
@@ -178,6 +178,14 @@ check("only pictures that were there are replaced (pic1.png not added), param.js
 check("installer doesn't mention the pictures", "Updated the home screen" not in r.stdout, r.stdout)
 p = start(prefix); r = client(pics, name="NOMETA001", root="homebrew"); p.wait(5)
 check("no appmeta folder: nothing created", r.returncode == 0 and not os.path.exists(os.path.join(prefix, "user/appmeta/NOMETA001")))
+# The Plus update refreshes its own cached descriptor, without touching other apps.
+open(os.path.join(pics, "sce_sys", "param.json"), "wb").write(b"new Plus metadata")
+p = start(prefix); r = client(pics, name="PICTEST01", root="homebrew"); p.wait(5)
+check("other app cached descriptor is preserved", open(os.path.join(meta, "param.json"), "rb").read() == b"untouched")
+own_meta = os.path.join(prefix, "user/appmeta/LAPY62737"); os.makedirs(own_meta, exist_ok=True)
+open(os.path.join(own_meta, "param.json"), "wb").write(b"old metadata")
+p = start(prefix); r = client(pics, name="LAPY62737", root="homebrew"); p.wait(5)
+check("Plus cached descriptor is refreshed", r.returncode == 0 and open(os.path.join(own_meta, "param.json"), "rb").read() == b"new Plus metadata")
 shutil.rmtree(pics)
 
 # 13. the real app folder, if built, installs intact and launchable (0777)
@@ -199,7 +207,7 @@ check("uninstall refused while the app is open", r.returncode == 1 and "is open 
 p = start(prefix); r = uninstall("UNINST001"); p.wait(5)
 done = open(os.path.join(prefix, "uninstalled.txt")).read() if os.path.exists(os.path.join(prefix, "uninstalled.txt")) else ""
 check("uninstall deletes the folder and removes it from the home screen", r.returncode == 0 and not os.path.exists(gone) and "UNINST001" in done, r.stdout + r.stderr + done)
-check("uninstall notifies", "NASBridge uninstalled" in p.stdout.read())
+check("uninstall notifies", "NASBridge Plus uninstalled" in p.stdout.read())
 p = start(prefix); r = uninstall("../evil"); p.wait(5)
 check("uninstall refuses a bad name", r.returncode == 1 and "refused folder name" in r.stderr, r.stderr)
 check("other apps untouched by uninstall", tree_equal(alt, os.path.join(prefix, "data/homebrew/NASBSELFTEST")))
