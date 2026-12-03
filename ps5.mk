@@ -133,7 +133,7 @@ $(COPIER): app/screens/dlc_status_protocol.h $(COPIER_SRCS) $(COPIER_SMB_OBJS) $
 # stream, zlib-compressed (tools/release/pack.py), and linked in by
 # tools/release/blob.S. zlib's decompressor comes from the source the UI kit
 # already fetched into the image.
-RELEASE      := $(OUT_DIR)/NASBridge-$(VERSION).elf
+RELEASE      := $(OUT_DIR)/NASBridge-Plus-$(VERSION).elf
 RELEASE_DIR  := $(BUILD_DIR)/release
 ZLIB_SRC     := $(KIT)/.deps/native/zlib/zlib-1.3.2
 ZLIB_OBJS    := $(patsubst %,$(RELEASE_DIR)/zlib/%.o,adler32 crc32 inffast inflate inftrees zutil)

@@ -1,6 +1,10 @@
-# NASBridge for PS5
+# NASBridge Plus for PS5
 
 A native PS5 homebrew app to browse and install games from your NAS.
+
+NASBridge Plus is a modified fork based on PSBrew's NASBridge 0.8.0-beta.20.
+Original authorship and third-party credits are retained. See [CHANGELOG.md](CHANGELOG.md)
+for the Plus changes, tested behavior and known limitations.
 
 ![Library](docs/screenshots/nasbridge.png)
 
@@ -66,13 +70,13 @@ Tested on a PS5 on firmware 13.60.
 
 1. Make sure you have ShadowMountPlus 1.7beta6-fix2 or newer, from its
    [releases](https://github.com/drakmor/ShadowMountPlus/releases).
-2. Download `NASBridge-<version>.elf` from the
-   [latest release](https://github.com/J7mbo/nasbridge-ps5/releases/latest).
+2. Download `NASBridge-Plus-<version>.elf` from your fork's
+   **Releases** page, or the artifact from a successful **Actions** build.
 3. Send it to the ELF loader the same way, with any payload sender, such as
    [ps5upload](https://github.com/phantomptr/ps5upload). From a Mac or Linux
    terminal, this works too:
    ```sh
-   nc -w 5 192.168.1.123 9021 < NASBridge-0.5.0.elf   # your PS5's IP address
+   nc -w 5 192.168.1.123 9021 < NASBridge-Plus-0.8.1.elf   # your PS5's IP address
    ```
 4. A notification says when it's installed. NASBridge then appears on the home
    screen within a few seconds.
@@ -184,7 +188,7 @@ need.
 | `make build` | Build everything into `out/` |
 | `make install PS5_HOST=<ip>` | Build, then install to the PS5's home screen |
 | `make uninstall PS5_HOST=<ip>` | Remove NASBridge from the PS5 |
-| `make release` | Build `out/NASBridge-<version>.elf`, the single-file installer |
+| `make release` | Build `out/NASBridge-Plus-<version>.elf`, the single-file installer |
 | `make test` | Run the test suites (on your computer, against a fake WebDAV NAS, a Samba server and a fake PS5) |
 | `make snapshots` | Render every screen to `out/snapshots/` |
 | `make shell` | Open a shell inside the toolchain container |
@@ -266,3 +270,12 @@ SMB extracted-game copies now use one persistent helper sign-in across both
 small and large files. Connection-limit errors receive a 30-second cooldown.
 PKG installation and WebDAV settings are unchanged. See
 `docs/SMB-FOLDER-STABILITY.md` for retry and resume behavior.
+
+### NASBridge Plus 0.8.1: name and Media category
+
+The app title, in-app display text and installer notifications now say NASBridge
+Plus. Release builds produce `NASBridge-Plus-0.8.1.elf`. The title ID and saved-data
+paths remain the same for in-place updates. The descriptor requests Media placement
+(`applicationCategoryType` 65536, badge 2, no game intent). This name/Media change
+still needs console validation; an existing registered tile can retain cached name
+or category. See `docs/PLUS-MEDIA-UPGRADE.md` before migrating an existing tile.
