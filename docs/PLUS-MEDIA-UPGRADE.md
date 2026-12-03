@@ -5,11 +5,12 @@ to `NASBridge-Plus-0.8.1.elf`. It keeps `LAPY62737`, the content ID and existing
 settings/cache/queue paths. It therefore updates the current app instead of
 creating a second app with a separate save directory.
 
-The descriptor sets `applicationCategoryType` to 65536, `contentBadgeType` to 2,
-and removes `gameIntent`, following the Media configuration described in the
-[native app toolkit configuration guide](https://github.com/blackbearreloaded/ps5-native-app-boilerplate/blob/main/docs/CONFIGURATION.md).
-Media categorization is also used by existing homebrew, including
-[Media Player Classic PS5](https://github.com/MisterTemaki/MediaPlayerClassicPS5).
+The initial Media metadata build failed to launch on the tester's PS5 with
+CE-100022-5. The corrective build retains category 65536, restores badge 1 and
+the launchActivity intent, and removes the amm memory block. This follows a
+[native Media launch compatibility report](https://github.com/Darkatek7/ProsperoSunshine/blob/main/CLAUDE.md)
+that identifies the same error with amm present. This is a targeted compatibility
+fix, not yet a console-verified resolution for NASBridge Plus.
 The installer refreshes this app's cached descriptor in an existing
 `/user/appmeta/LAPY62737` directory, then asks ShadowMountPlus to scan as before.
 Other titles' cached descriptors are not changed. No application databases are edited.

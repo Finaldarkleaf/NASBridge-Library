@@ -36,6 +36,9 @@ extracted-game transfers more reliable.
 ## Upgrade notes and known limitations
 
 - The app retains its existing title ID and saved-data locations for in-place updates.
+- Corrected Media launch metadata after a tester reported CE-100022-5:
+  removed the amm block and restored the normal launch intent/badge. This
+  corrective build still requires console validation.
 - Existing PS5 tiles may retain a cached name or category until refreshed or
   re-registered. **Media placement and this branding update still need console validation.**
 - Installed DLC detection, grouping, installation and the SMB folder-transfer fix
