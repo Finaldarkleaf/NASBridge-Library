@@ -405,10 +405,10 @@ int main(int argc, char **argv)
                   same(g + "/Img.exfat", dest + "/Img.exfat"),
               "an image copies through the helper", message);
         std::system(("rm -rf \"" + dest + "\"/*").c_str());
-        // Its big file over four sign-ins (two above), chunks written in order.
+        // Folder copies retain one reused session even when large-file settings ask for four.
         set_helper_streams(4);
         check(copy(transfers, connection, game_one, dest, &message) && game_copied(),
-              "a big file copies over four sign-ins, file for file", message);
+              "mixed-size SMB folder copies with one persistent session, file for file", message);
         set_helper_streams(2);
         std::system(("rm -rf \"" + dest + "\"/*").c_str());
 
