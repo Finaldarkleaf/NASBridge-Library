@@ -276,6 +276,6 @@ PKG installation and WebDAV settings are unchanged. See
 The app title, in-app display text and installer notifications now say NASBridge
 Plus. Release builds produce `NASBridge-Plus-0.8.1.elf`. The title ID and saved-data
 paths remain the same for in-place updates. The descriptor requests Media placement
-(`applicationCategoryType` 65536, badge 1, launchActivity intent, no amm block). This name/Media change
+(`applicationCategoryType` 65536, badge 2, no gameIntent or amm block). This name/Media change
 still needs console validation; an existing registered tile can retain cached name
 or category. See `docs/PLUS-MEDIA-UPGRADE.md` before migrating an existing tile.

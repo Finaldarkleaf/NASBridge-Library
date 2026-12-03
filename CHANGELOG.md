@@ -37,7 +37,8 @@ extracted-game transfers more reliable.
 
 - The app retains its existing title ID and saved-data locations for in-place updates.
 - Corrected Media launch metadata after a tester reported CE-100022-5:
-  removed the amm block and restored the normal launch intent/badge. This
+  removed the amm block while retaining the build-required Media badge 2
+  and omitting gameIntent. This
   corrective build still requires console validation.
 - Existing PS5 tiles may retain a cached name or category until refreshed or
   re-registered. **Media placement and this branding update still need console validation.**

@@ -6,11 +6,13 @@ settings/cache/queue paths. It therefore updates the current app instead of
 creating a second app with a separate save directory.
 
 The initial Media metadata build failed to launch on the tester's PS5 with
-CE-100022-5. The corrective build retains category 65536, restores badge 1 and
-the launchActivity intent, and removes the amm memory block. This follows a
-[native Media launch compatibility report](https://github.com/Darkatek7/ProsperoSunshine/blob/main/CLAUDE.md)
-that identifies the same error with amm present. This is a targeted compatibility
-fix, not yet a console-verified resolution for NASBridge Plus.
+CE-100022-5. A subsequent badge-1/launchActivity experiment was rejected by
+the build tool's category validation and never produced a console build.
+The current correction uses the required Media combination (category 65536,
+badge 2, no gameIntent) and removes the amm memory block. A
+[native Media launch report](https://github.com/Darkatek7/ProsperoSunshine/blob/main/CLAUDE.md)
+identifies the same launch error with amm present. Removing amm is the current
+hypothesis; successful console launch has not yet been verified.
 The installer refreshes this app's cached descriptor in an existing
 `/user/appmeta/LAPY62737` directory, then asks ShadowMountPlus to scan as before.
 Other titles' cached descriptors are not changed. No application databases are edited.
