@@ -182,7 +182,7 @@ void describe_smb_failure(const Connection &connection, const SmbFailure &failur
         return;
     case SmbFailure::Kind::address:
         *headline = "Enter the NAS's IP address";
-        *detail = "NASBridge can't look up names yet: use the NAS's IPv4 address, "
+        *detail = "NASBridge Plus can't look up names yet: use the NAS's IPv4 address, "
                   "such as 192.168.1.20.";
         return;
     case SmbFailure::Kind::connect:
@@ -224,7 +224,7 @@ void describe_smb_failure(const Connection &connection, const SmbFailure &failur
         return;
     case SmbFailure::Kind::protocol:
         *headline = "The NAS doesn't speak SMB 2 or 3";
-        *detail = "NASBridge needs SMB 2 or newer. In the NAS's SMB settings, set the "
+        *detail = "NASBridge Plus needs SMB 2 or newer. In the NAS's SMB settings, set the "
                   "minimum protocol to SMB2 (SMB 1 is old and unsafe).";
         return;
     case SmbFailure::Kind::other:

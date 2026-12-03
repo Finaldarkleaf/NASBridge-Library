@@ -40,9 +40,9 @@ const char *subtitle(int section)
     switch (section)
     {
     case 1:
-        return "How NASBridge copies games from the NAS";
+        return "How NASBridge Plus copies games from the NAS";
     case 2:
-        return "What NASBridge sounds like";
+        return "What NASBridge Plus sounds like";
     case 3:
         return "Extra information, for finding problems";
     default:
@@ -93,7 +93,7 @@ void SettingsPage::build()
     copying_.add_toggle(kKeepAwake, "Keep the PS5 awake", settings_.keep_awake)
         .description = "The PS5 stays out of rest mode while a copy or a delete runs.";
     sound_.add_toggle(kSounds, "Sounds", settings_.sounds).description =
-        "Every sound NASBridge makes. Off is silent; the controller still rumbles.";
+        "Every sound NASBridge Plus makes. Off is silent; the controller still rumbles.";
     debug_.add_toggle(kDebugInfo, "Show debug info", settings_.debug).description =
         "Adds diagnostic lines, such as the copy helper's connections in the queue panel.";
 }

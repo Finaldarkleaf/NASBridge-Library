@@ -308,8 +308,8 @@ class Library final : public app::Concept
         loader_.style.fade_out = 0.45f;
         loader_.style.tips_by_hand = false;
         loader_.style.close_on_continue = false;
-        loader_.title = "NASBridge";
-        loader_.subtitle = "Getting your library ready";
+        loader_.title = "NASBridge Plus";
+        loader_.subtitle = "Getting your library ready - based on NASBridge";
         loader_.set_progress(-1.0f);
 
         start_reading();
@@ -327,7 +327,7 @@ class Library final : public app::Concept
     {
         static const app::ConceptInfo kInfo{
             "library",
-            "NASBridge",
+            "NASBridge Plus",
             "Browse and copy games from your NAS",
             "app/screens/library.cpp",
             audio::SoundSet::glass,
@@ -382,7 +382,7 @@ class Library final : public app::Concept
         notice_age_ += dt;
         // Queued games are copied from the NAS settings they were added with.
         if (queue_.running() && !queue_.entries.empty())
-            connection_.set_locked("Locked while NASBridge copies " + queue_.entries.front().title +
+            connection_.set_locked("Locked while NASBridge Plus copies " + queue_.entries.front().title +
                                    ". Let the queue finish, or empty it, to change these.");
         else if (!queue_.entries.empty())
             connection_.set_locked("Locked while games are in the queue. Resume it, or remove "
@@ -740,7 +740,7 @@ class Library final : public app::Concept
     {
         if (source_ == Source::demo || source_ == Source::unset)
         {
-            loader_.subtitle = "Getting your library ready";
+            loader_.subtitle = "Getting your library ready - based on NASBridge";
             loader_.set_progress(-1.0f);
             return;
         }
@@ -2226,7 +2226,7 @@ class Library final : public app::Concept
             // its scans until NASBridge closes.
             label = "Copied to";
             heading = destination_name(queue_.waiting(game.source.entry)->destination);
-            text = "Close NASBridge to finish adding the game to the home screen";
+            text = "Close NASBridge Plus to finish adding the game to the home screen";
             progress = 1.0f;
         }
         else if (game.from_nas && queue_.finished_entry == game.source.entry)
@@ -2286,7 +2286,7 @@ class Library final : public app::Concept
             case CopyCheck::not_writable:
             {
                 const Destination *place = destination(target);
-                std::snprintf(free_text, sizeof(free_text), "NASBridge can't write here (%s)",
+                std::snprintf(free_text, sizeof(free_text), "NASBridge Plus can't write here (%s)",
                               place != nullptr ? place->why.c_str() : "");
                 text_ink = theme.danger;
                 break;

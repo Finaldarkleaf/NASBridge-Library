@@ -1290,7 +1290,7 @@ struct LibraryLoader::Job
             LibraryEvent event;
             event.kind = LibraryEvent::Kind::failed;
             event.headline = "Couldn't start reading the NAS";
-            event.detail = "Close NASBridge and open NASBridge again.";
+            event.detail = "Close NASBridge Plus and open NASBridge Plus again.";
             job->post(std::move(event));
             LibraryEvent done;
             done.kind = LibraryEvent::Kind::finished;

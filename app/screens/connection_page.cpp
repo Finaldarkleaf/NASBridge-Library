@@ -478,7 +478,7 @@ void ConnectionPage::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
     }
     else
     {
-        paint.body("Where NASBridge finds your games", kMargin, 180, 24,
+        paint.body("Where NASBridge Plus finds your games", kMargin, 180, 24,
                    paint.page_text_muted());
     }
 
@@ -560,10 +560,10 @@ void ConnectionPage::draw_panel(gfx::DrawList &list, ui::Painter &paint,
         connection_.type == ConnectionType::smb
             ? "Turn on SMB in your NAS's settings, then enter the NAS's "
               "address and sign-in here, and pick the games folder: its first part is the share. "
-              "NASBridge only reads from your NAS: NASBridge never changes or deletes anything there."
+              "NASBridge Plus only reads from your NAS: NASBridge Plus never changes or deletes anything there."
             : "Turn on WebDAV in your NAS's settings, then enter the NAS's address here. "
-              "Synology's WebDAV Server uses port 5005. NASBridge only reads from your NAS: "
-              "NASBridge never changes or deletes anything there.",
+              "Synology's WebDAV Server uses port 5005. NASBridge Plus only reads from your NAS: "
+              "NASBridge Plus never changes or deletes anything there.",
         22.0f, w);
     constexpr float kLine = 32.0f;
 

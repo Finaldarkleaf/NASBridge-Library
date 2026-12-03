@@ -2762,7 +2762,7 @@ void run_queue(const SharedPtr &shared)
             if (!why.empty())
                 after = ". " + why;
             else if (copier.held_back())
-                after = ". Close NASBridge to add the game to your home screen.";
+                after = ". Close NASBridge Plus to add the game to your home screen.";
             ps5_notify(head.plan.title + " is copied to " +
                        destination_name(head.plan.destination) + after);
             continue; // the next game, after its space check
@@ -2835,7 +2835,7 @@ std::string discard_files(const CopyPlan &plan, const std::function<void(float)>
 std::string discard_install(const CopyPlan &plan)
 {
     if (!plan.package_base)
-        return "it may share its title ID with a game on the PS5, so NASBridge leaves it. Remove it "
+        return "it may share its title ID with a game on the PS5, so NASBridge Plus leaves it. Remove it "
                "from the PS5's Downloads or home screen";
     if (plan.title_id.empty())
         return "its title ID isn't known. Delete it from the PS5's home screen";
@@ -2971,8 +2971,8 @@ void delete_folder_files(const SharedPtr &shared, const std::string &title_id,
     }
     shared->set_removal(TransferState::failed,
                         "The game is off the home screen, but not all of its files were deleted (" + said +
-                            "). Choose Delete the rest to finish; otherwise NASBridge finishes "
-                            "the next time NASBridge starts.");
+                            "). Choose Delete the rest to finish; otherwise NASBridge Plus finishes "
+                            "the next time NASBridge Plus starts.");
 }
 
 // At start-up: what deletes cut short left in .nasbridge-deleting, finished
@@ -3154,7 +3154,7 @@ void remove_game(const SharedPtr &shared, const std::string &title_id)
         if (reason_code == "game_active")
             return shared->set_removal(
                 TransferState::failed,
-                "ShadowMountPlus won't change this game while NASBridge is open. If it's older "
+                "ShadowMountPlus won't change this game while NASBridge Plus is open. If it's older "
                 "than 1.7beta6-fix2, update it; otherwise restart the PS5, then delete the game.");
         return shared->set_removal(TransferState::failed,
                                    "ShadowMountPlus wouldn't delete the game: " + refused + ". " +
@@ -3357,7 +3357,7 @@ void Transfers::load()
         if (!item.plan.package || !item.plan.handed)
             shared_->queue.push_back({item.plan, item.estimate, item.done, item.started});
     shared_->state = shared_->queue.empty() ? QueueState::idle : QueueState::paused;
-    shared_->message = shared_->queue.empty() ? "" : "Stopped when NASBridge closed";
+    shared_->message = shared_->queue.empty() ? "" : "Stopped when NASBridge Plus closed";
     shared_->save();
 
     // Deletes cut short last time (NASBridge closed, a crash, a power cut):
@@ -3437,7 +3437,7 @@ bool Transfers::enqueue(const Connection &connection, const NasGame &game, const
     if (!safe_name(plan.name) || plan.entry.find('\n') != std::string::npos ||
         plan.title.find('\n') != std::string::npos)
     {
-        *why = "NASBridge can't copy a game with this name: \"" + plan.name + "\"";
+        *why = "NASBridge Plus can't copy a game with this name: \"" + plan.name + "\"";
         return false;
     }
     for (const Item &queued : shared_->queue)
@@ -3604,7 +3604,7 @@ bool Transfers::remove_installed(const std::string &title_id, const std::string 
     }
     if (shared_->finishing)
     {
-        *why = "NASBridge is finishing an earlier delete: try again in a moment";
+        *why = "NASBridge Plus is finishing an earlier delete: try again in a moment";
         return false;
     }
     TransferStatus status;
