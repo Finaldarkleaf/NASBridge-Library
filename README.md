@@ -259,3 +259,10 @@ Extracted games nested in collection folders are discovered individually (up to
 the actual folder holding `sce_sys`; copy planning uses that same source.
 The format-4 cache discards sizes previously measured from collection folders.
 See `docs/FOLDER-GAME-FIX.md`.
+
+### SMB folder-copy stability
+
+SMB extracted-game copies now use one persistent helper sign-in across both
+small and large files. Connection-limit errors receive a 30-second cooldown.
+PKG installation and WebDAV settings are unchanged. See
+`docs/SMB-FOLDER-STABILITY.md` for retry and resume behavior.
