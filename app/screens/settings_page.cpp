@@ -88,7 +88,7 @@ void SettingsPage::build()
         .description = "Each big file is split across this many. Fewer is gentler on a one-disk NAS.";
     copying_.add_header("Game folders of small files");
     copying_.add_stepper(kSmallFiles, "Files at once", settings_.small_files, 1, 16)
-        .description = "Each small file gets its own connection. More copies a folder faster.";
+        .description = "WebDAV parallel files. SMB folders reuse one connection across all files for stability.";
     copying_.add_header("While copying");
     copying_.add_toggle(kKeepAwake, "Keep the PS5 awake", settings_.keep_awake)
         .description = "The PS5 stays out of rest mode while a copy or a delete runs.";

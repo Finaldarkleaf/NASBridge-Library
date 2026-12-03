@@ -13,6 +13,7 @@
 #include "concepts/nas_probe.hpp"
 #include "concepts/package_catalog.hpp"
 #include "concepts/folder_games.hpp"
+#include "concepts/smb_folder_policy.hpp"
 #include "concepts/notify.hpp"
 #include "concepts/smp.hpp"
 #include "concepts/storage.hpp"
@@ -50,7 +51,7 @@ constexpr std::size_t kWriteBlock = 8u * 1024u * 1024u;     // written to the dr
 constexpr std::uint64_t kRefetch = 4ull * 1024ull * 1024ull; // re-read at a resumed file's end
 // Files under this go to the copy helper in batches, batch_workers() at a
 // time (bigger ones on their own, shared between helper_streams() connections).
-constexpr std::uint64_t kBatchFileMax = 16ull * 1024ull * 1024ull;
+// The batch policy keeps all SMB folder files on one persistent sign-in.
 constexpr int kRetries = 6;           // connection failures in a row before giving up
 constexpr int kReplySeconds = 30;     // how long the NAS may go quiet mid-file
 constexpr int kListFolders = 20000;   // folders walked when the NAS refuses deep listings
@@ -1065,10 +1066,10 @@ class Copier
             // A run of small files goes to the copy helper in one batch (one
             // request at a time costs more than the files themselves).
             if (!plan.image && batch_ok_ && copy_helper_enabled() && !helper_unavailable_ &&
-                plan.files[index].size < kBatchFileMax)
+                folder_batch_file(smb(), plan.files[index].size))
             {
                 std::size_t end = index;
-                while (end < plan.files.size() && plan.files[end].size < kBatchFileMax)
+                while (end < plan.files.size() && folder_batch_file(smb(), plan.files[end].size))
                     ++end;
                 const Result result = copy_batch(plan, index, end, &done, &files_done, why);
                 if (result == Result::stopped)
@@ -1266,7 +1267,8 @@ class Copier
         shared_->files_done = files_done;
     }
 
-    // plan.files[begin, end), all small. A file already whole (a resumed
+    // plan.files[begin, end): small WebDAV files, or all SMB folder files.
+    // A file already whole (a resumed
     // copy) is left; the rest are fetched from their start. Result::fallback:
     // the helper copies one file at a time (an older one), or couldn't start.
     Result copy_batch(const CopyPlan &plan, std::size_t begin, std::size_t end,
@@ -1321,6 +1323,7 @@ class Copier
             }
             std::vector<char> got(todo.size(), 0);
             std::size_t got_count = 0;
+            const std::uint64_t batch_start_done = *done;
             std::uint64_t last_bytes = 0;
             window_start_ = now_ms();
             window_bytes_ = 0;
@@ -1337,7 +1340,7 @@ class Copier
             const auto batch_progress = [&](std::uint64_t bytes, std::uint64_t count, int busy,
                                             std::uint64_t saving_ms, std::uint64_t elapsed_ms)
                 {
-                    measure(*done, bytes > last_bytes ? static_cast<std::size_t>(bytes - last_bytes) : 0);
+                    measure(std::min(plan.total, batch_start_done + bytes), bytes > last_bytes ? static_cast<std::size_t>(bytes - last_bytes) : 0);
                     last_bytes = bytes;
                     // Settings > Debug: how many are being fetched, how many
                     // a second, and the share of the time spent saving.
@@ -1356,7 +1359,7 @@ class Copier
             const auto batch_stopping = [this] { return stopping(); };
             const HelperBatch batch =
                 smb() ? copy_smb_batch_with_helper(connection_.host, connection_.effective_port(),
-                                                   batch_workers(), sign_in(), files, file_done,
+                                                   folder_batch_workers(true, batch_workers()), sign_in(), files, file_done,
                                                    nullptr, batch_progress, batch_stopping)
                       : copy_batch_with_helper(connection_.host, connection_.effective_port(),
                                                batch_workers(), files, file_done, nullptr,
@@ -1418,22 +1421,25 @@ class Copier
             }
             if (stopping())
                 return Result::stopped;
-            if (got_count > 0)
-                failures = 0; // it got somewhere: the count starts again
+            const bool capacity = smb() && smb_connection_limit(batch.why);
+            if (got_count > 0 && !capacity)
+                failures = 0; // connection-limit failures stay bounded even after some progress
             if (++failures > kRetries)
             {
-                *why = batch.end == End::network ? "Lost the connection to the NAS"
-                                                 : "The copy helper stopped working";
+                *why = capacity ? "The SMB server still refuses new connections after waiting. Close other share clients or restart the sharing PC, then resume. " + batch.why
+                       : batch.end == End::network ? "Lost the connection to the NAS: " + batch.why
+                                                  : "The copy helper stopped working: " + batch.why;
                 return Result::failed;
             }
             {
                 std::lock_guard<std::mutex> hold(shared_->lock);
-                shared_->detail = batch.why.empty()
-                                      ? std::string("Connection lost, trying again")
-                                      : "Connection lost (" + batch.why + "), trying again";
+                shared_->detail = capacity
+                    ? "SMB connection limit: waiting 30 seconds before retrying with one connection"
+                    : batch.why.empty() ? std::string("Connection lost, trying again")
+                                        : "Connection lost (" + batch.why + "), trying again";
                 shared_->rate = 0.0;
             }
-            for (int waited = 0; waited < failures * 2000 && !stopping(); waited += 100)
+            for (int waited = 0; waited < folder_retry_wait_ms(capacity, failures) && !stopping(); waited += 100)
                 sleep_ms(100);
             {
                 std::lock_guard<std::mutex> hold(shared_->lock);
