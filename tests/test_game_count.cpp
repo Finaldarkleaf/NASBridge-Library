@@ -163,9 +163,13 @@ int main(int argc, char **argv)
     file(g + "/G/inner/sce_sys/param.json", kParam);
     file(g + "/H/x/y/z/sce_sys/param.json", kParam);     // three folders down
     file(g + "/I/a/b/c/d/sce_sys/param.json", kParam);   // four: as deep as is searched
-    file(g + "/J/a/b/c/d/e/sce_sys/param.json", kParam); // deeper: not found
+    file(g + "/J/a/b/c/d/e/sce_sys/param.json", kParam); // deeper: now found by recursive folder discovery
     file(g + "/K.ffpfsc");                               // a compressed image
     file(g + "/L/L.ffpfsc");                             // ... in a folder
+    file(g + "/PS5/notpkg/PPSA18690-app0_Lost_Ruins/sce_sys/param.json", kParam);
+    file(g + "/PS5/notpkg/PPSA18690-app0_Lost_Ruins/eboot.bin", std::string(1234, 'L'));
+    file(g + "/PS5/notpkg/Other_Game/sce_sys/param.json", kParam);
+    file(g + "/PS5/notpkg/Other_Game/eboot.bin", std::string(7000, 'O'));
     file(g + "/notes.txt");                              // a file: not a game
     // Packages (.pkg): PS5 and PS4 ones in the games folder, a game with its
     // update in a folder (the biggest is the game), and a folder whose image
@@ -225,14 +229,14 @@ int main(int argc, char **argv)
     char got[96];
     std::snprintf(got, sizeof(got), "folder %d, image %d, other %d, unreadable %d",
                   count.folder_games, count.image_games, count.other_folders, count.unreadable);
-    check(counted && count.folder_games == 5 && count.image_games == 11 && count.compressed_games == 2 &&
-              count.package_games == 5 && count.other_folders == 2 && count.unreadable == 0,
+    check(counted && count.folder_games == 8 && count.image_games == 11 && count.compressed_games == 2 &&
+              count.package_games == 5 && count.other_folders == 1 && count.unreadable == 0,
           "every layout counted", got);
-    check(last_done == 12 && last_total == 12, "progress reaches every folder",
+    check(last_done == 13 && last_total == 13, "progress reaches every folder",
           std::to_string(last_done) + "/" + std::to_string(last_total));
     const std::string line = describe_count(connection, count);
-    check(line == "Found 16 games: 5 folder games, 4 .exfat games, 2 .ffpfsc games and 5 .pkg "
-                  "games. 2 folders have no game inside.",
+    check(line == "Found 19 games: 8 folder games, 4 .exfat games, 2 .ffpfsc games and 5 .pkg "
+                  "games. 1 folder has no game inside.",
           "the test's line", line);
     GameCount stopped;
     check(!count_games(connection, top, [] { return true; }, nullptr, &stopped),
@@ -262,7 +266,10 @@ int main(int argc, char **argv)
             }
             if (event.kind == LibraryEvent::Kind::cover)
                 covers.push_back(event.entry);
-            if (event.kind == LibraryEvent::Kind::ready || event.kind == LibraryEvent::Kind::finished)
+            if (event.kind == LibraryEvent::Kind::size)
+                for (NasGame &game : found)
+                    if (game.entry == event.entry) { game.size = event.bytes; game.size_known = true; }
+            if (event.kind == LibraryEvent::Kind::finished)
                 ready = true;
         }
         sleep_ms(25);
@@ -277,6 +284,13 @@ int main(int argc, char **argv)
     };
     const auto has_cover = [&](const std::string &entry)
     { return std::find(covers.begin(), covers.end(), entry) != covers.end(); };
+    check(game_called("PS5") == nullptr, "a collection is not a game tile");
+    const NasGame *lost = game_called("PS5/notpkg/PPSA18690-app0_Lost_Ruins");
+    check(lost && lost->base == "PS5/notpkg/PPSA18690-app0_Lost_Ruins/sce_sys",
+          "Lost Ruins uses its actual game folder");
+    check(game_called("PS5/notpkg/Other_Game") != nullptr, "sibling folder game is separately listed");
+    check(lost && lost->size_known && lost->size == std::string(kParam).size() + 1234,
+          "folder size excludes sibling games and the parent collection");
     const NasGame *m = game_called("M.pkg");
     check(m != nullptr && m->title == "Pkg Game" && m->title_id == "PPSA09999" &&
               m->version == "01.000.000" && m->image_path == "M.pkg" && has_cover("M.pkg"),

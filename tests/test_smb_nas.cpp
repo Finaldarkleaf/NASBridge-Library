@@ -217,7 +217,7 @@ int main(int argc, char **argv)
     file(g + "/G/inner/sce_sys/param.json", kParam);
     file(g + "/H/x/y/z/sce_sys/param.json", kParam);     // three folders down
     file(g + "/I/a/b/c/d/sce_sys/param.json", kParam);   // four: as deep as is searched
-    file(g + "/J/a/b/c/d/e/sce_sys/param.json", kParam); // deeper: not found
+    file(g + "/J/a/b/c/d/e/sce_sys/param.json", kParam); // deeper: discovered by recursive folder scan
     file(g + "/notes.txt");                              // a file: not a game
     file(g + "/@eaDir/sce_sys/param.json", kParam);      // NAS-internal: never a game
     const std::string one = g + "/Game One";
@@ -304,7 +304,7 @@ int main(int argc, char **argv)
         int folders = 0, images = 0;
         for (const NasGame &game : library.games)
             (game.image ? images : folders) += 1;
-        check(library.listed && folders == 6 && images == 4,
+        check(library.listed && folders == 7 && images == 4,
               "every layout found", std::to_string(folders) + " folder, " +
                                         std::to_string(images) + " image games; " + library.headline);
         const NasGame *a = find(library.games, "A");
@@ -313,6 +313,7 @@ int main(int argc, char **argv)
         check(library.covers >= 1, "a cover arrives");
         const NasGame *img = find(library.games, "Img.exfat");
         check(img != nullptr && img->size == (6u << 20) && img->size_known, "an image's size");
+        check(find(library.games, "J/a/b/c/d/e") != nullptr, "deep extracted game has its own root");
         check(find(library.games, "@eaDir") == nullptr && find(library.games, "J") == nullptr &&
                   find(library.games, "F") == nullptr,
               "no games where there are none");
