@@ -67,7 +67,7 @@ jobs:
       - name: Keep the ELF with this run
         uses: actions/upload-artifact@v4
         with:
-          name: NASBridge-${{ github.sha }}
+          name: NASBridge-Plus-${{ github.sha }}
           path: out/NASBridge-*.elf
           if-no-files-found: error
 
@@ -77,19 +77,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat VERSION)
-          title="NASBridge $version"
+          title="NASBridge Plus $version"
           pre=""
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            title="NASBridge ${GITHUB_REF_NAME#v} (test build)"
+            title="NASBridge Plus ${GITHUB_REF_NAME#v} (test build)"
             pre="--prerelease"
           fi
-          cat > release-notes.md <<EOF
+          notes="docs/RELEASE-NOTES-v${version}.md"
+          if [ -f "$notes" ]; then
+            cp "$notes" release-notes.md
+          else
+            printf '# NASBridge Plus %s\n\n' "$version" > release-notes.md
+          fi
+          cat >> release-notes.md <<EOF
           ## Install
 
           1. **ShadowMountPlus 1.7beta6-fix2 or newer**, from its [releases](https://github.com/drakmor/ShadowMountPlus/releases).
-          2. **NASBridge:** send \`NASBridge-${version}.elf\` to your PS5's ELF loader (port 9021). A notification says when it's installed.
+          2. **NASBridge Plus:** send \`NASBridge-Plus-${version}.elf\` to your PS5's ELF loader (port 9021). A notification says when it's installed.
 
           More in the [README](https://github.com/${GITHUB_REPOSITORY}#install).
           EOF
-          gh release create "$GITHUB_REF_NAME" out/NASBridge-"$version".elf $pre \
+          gh release create "$GITHUB_REF_NAME" out/NASBridge-Plus-"$version".elf $pre \
             --title "$title" --notes-file release-notes.md --generate-notes
