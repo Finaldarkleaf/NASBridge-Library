@@ -33,8 +33,8 @@ std::string list_path()
 {
     return cache_dir() + "/library.dat";
 }
-constexpr std::uint16_t kVersion = 3;
-constexpr const char *kHeader = "nasbridge-library 3";
+constexpr std::uint16_t kVersion = 4;
+constexpr const char *kHeader = "nasbridge-library 4";
 constexpr std::size_t kFields = 34;
 
 void make_directories()

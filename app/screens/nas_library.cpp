@@ -10,6 +10,8 @@
 #include "concepts/nas_probe.hpp"
 #include "concepts/pkg.hpp"
 #include "concepts/package_catalog.hpp"
+#include "concepts/folder_games.hpp"
+#include <set>
 
 #include <algorithm>
 #include <cstring>
@@ -530,7 +532,7 @@ struct LibraryLoader::Job
     // or .ffpfsc) instead becomes an image game. False when the folder holds
     // no game at all (a backport or patch folder, or an empty one): it isn't
     // listed.
-    bool read_folder(const std::string &root, NasGame *game)
+    bool read_folder(const std::string &root, NasGame *game, bool direct = false)
     {
         struct Folder
         {
@@ -582,6 +584,13 @@ struct LibraryLoader::Job
                 {
                     const std::string base = folder.path + "/" + entry.name;
                     std::vector<DavEntry> sce_sys;
+                    if (direct)
+                    {
+                        game->base = base;
+                        if (list_folder(root + base + "/", &sce_sys)) read_sce_sys(root, sce_sys, game);
+                        else game->note = "the game's sce_sys folder couldn't be listed";
+                        return true;
+                    }
                     ++listings;
                     if (!list_folder(root + base + "/", &sce_sys))
                     {
@@ -1017,10 +1026,32 @@ struct LibraryLoader::Job
             fail(explain_nas_failure(connection, listing));
             return;
         }
-        std::vector<const DavEntry *> candidates;
+        const auto folder_games = discover_folder_games(entries,
+            [&](const std::string &path, std::vector<DavEntry> *inside)
+            { return list_folder(root + path + "/", inside); },
+            [&]() { return static_cast<bool>(cancelled); });
+        if (folder_games.cancelled) return;
+        std::set<std::string> actual_folder_entries;
+        std::vector<DavEntry> candidates;
+        for (const auto &found : folder_games.roots)
+        {
+            actual_folder_entries.insert(found.path);
+            candidates.push_back(found.file);
+        }
         for (const DavEntry &entry : entries)
-            if (entry.folder || (is_image_name(entry.name) && !is_package_name(entry.name)))
-                candidates.push_back(&entry);
+        {
+            if (!entry.folder)
+            {
+                if (is_image_name(entry.name) && !is_package_name(entry.name)) candidates.push_back(entry);
+                continue;
+            }
+            bool contains_game = false;
+            for (const auto &found : folder_games.roots)
+                contains_game = contains_game || folder_contains_game(entry.name, found.path);
+            // Preserve legacy image-wrapper selection only when this collection
+            // contains no extracted games. Never turn the collection into one game.
+            if (!contains_game) candidates.push_back(entry);
+        }
 
         // 3. Each game: unchanged ones come from the cache, the rest are read.
         std::vector<NasGame> games;
@@ -1030,7 +1061,7 @@ struct LibraryLoader::Job
         {
             if (cancelled)
                 return;
-            const DavEntry &entry = *candidates[static_cast<std::size_t>(k)];
+            const DavEntry &entry = candidates[static_cast<std::size_t>(k)];
             progress(k, total, "Checking " + entry.name);
             const NasGame *before = find_saved(saved, entry.name);
             const std::string folder_stamp = entry.folder ? stamp_of(entry) : "";
@@ -1079,10 +1110,12 @@ struct LibraryLoader::Job
                     game.size_known = true;
                     game.stamp = stamp_of(entry);
                 }
-                else if (!read_folder(root, &game))
+                else if (!read_folder(root, &game, actual_folder_entries.count(entry.name) > 0))
                 {
                     continue; // not a game (a backport, a patch, an empty folder)
                 }
+                if (entry.folder && !game.image && actual_folder_entries.count(entry.name) == 0)
+                    continue;
                 if (game.image)
                     read_image(root, &game);
             }
@@ -1154,12 +1187,12 @@ struct LibraryLoader::Job
             }
             games.push_back(std::move(game));
         }
-        if (packages.incomplete)
+        if (packages.incomplete || folder_games.incomplete)
         {
             // A visible library item keeps partial discovery from looking complete.
             NasGame warning;
             warning.entry = "[package-scan-incomplete]";
-            warning.title = "Package scan incomplete";
+            warning.title = "Library scan incomplete";
             warning.note = "Some folders could not be read, or the 12-level / 4096-folder limit was reached. Choose a narrower games folder.";
             warning.size_known = true;
             games.push_back(std::move(warning));
@@ -1201,7 +1234,7 @@ struct LibraryLoader::Job
             progress(static_cast<int>(k), static_cast<int>(to_measure.size()),
                      "Measuring " + game.title);
             std::uint64_t bytes = 0;
-            if (!measure(root + game.entry + "/", &bytes))
+            if (!measure(root + folder_game_root(game.base, game.entry) + "/", &bytes))
                 continue;
             game.size = bytes;
             game.size_known = true;

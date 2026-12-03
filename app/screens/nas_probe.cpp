@@ -4,6 +4,7 @@
 
 #include "concepts/nas_probe.hpp"
 #include "concepts/package_catalog.hpp"
+#include "concepts/folder_games.hpp"
 
 #include "concepts/http.hpp"
 #include "concepts/smb.hpp"
@@ -216,6 +217,13 @@ bool count_in(const std::string &root, const std::vector<Listed> &top, const Lis
     constexpr int kDepth = 4;
     constexpr int kListings = 16;
     *count = GameCount{};
+    const auto folder_games = discover_folder_games(top,
+        [&](const std::string &path, std::vector<Listed> *inside)
+        { return list(root + path + "/", inside); },
+        [&]() { return stop && stop(); });
+    if (folder_games.cancelled) return false;
+    count->folder_games = static_cast<int>(folder_games.roots.size());
+    if (folder_games.incomplete) ++count->unreadable;
     const auto packages = discover_packages(top,
         [&](const std::string &path, std::vector<Listed> *inside)
         { return list(root + path + "/", inside); },
@@ -249,7 +257,15 @@ bool count_in(const std::string &root, const std::vector<Listed> &top, const Lis
             continue;
         if (stop && stop())
             return false;
-        // Breadth first, as the library reads a game folder.
+        bool contains_game = false;
+        for (const auto &found : folder_games.roots)
+            contains_game = contains_game || folder_contains_game(entry.name, found.path);
+        if (contains_game)
+        {
+            if (progress) progress(++done, total);
+            continue;
+        }
+        // The remaining folders can wrap an image, but are never a base game.
         struct Folder
         {
             std::string path;
@@ -289,7 +305,7 @@ bool count_in(const std::string &root, const std::vector<Listed> &top, const Lis
         if (unreadable)
             ++count->unreadable;
         else if (sce_sys)
-            ++count->folder_games;
+            ++count->unreadable; // found only in a partial/bounded scan
         else if (!image.empty())
         {
             ++count->image_games;

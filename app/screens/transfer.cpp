@@ -12,6 +12,7 @@
 #include "concepts/nas.hpp"
 #include "concepts/nas_probe.hpp"
 #include "concepts/package_catalog.hpp"
+#include "concepts/folder_games.hpp"
 #include "concepts/notify.hpp"
 #include "concepts/smp.hpp"
 #include "concepts/storage.hpp"
@@ -373,8 +374,7 @@ std::string copy_source(const Connection &connection, const NasGame &game)
     if (game.image)
         return root + game.image_path;
     // The folder holding sce_sys; the game's own folder when sce_sys is in it.
-    const std::string holder = parent_of(game.base);
-    return root + (holder.empty() ? game.entry : holder) + "/";
+    return root + folder_game_root(game.base, game.entry) + "/";
 }
 
 std::string copy_name(const NasGame &game)
@@ -384,7 +384,10 @@ std::string copy_name(const NasGame &game)
         const std::size_t slash = game.image_path.rfind('/');
         return slash == std::string::npos ? game.image_path : game.image_path.substr(slash + 1);
     }
-    return game.entry;
+    // Preserve names used by legacy flat entries and existing queued transfers.
+    // Newly discovered nested games have full relative identities, not filenames.
+    return game.entry.find('/') == std::string::npos ? game.entry
+                                                   : folder_game_copy_name(game.base, game.entry);
 }
 
 void set_transfer_root(const std::string &root)
