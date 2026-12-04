@@ -9,7 +9,7 @@ NASBridge Plus is a modified fork based on
 the work of the [original NASBridge contributors](https://github.com/J7mbo/nasbridge-ps5).
 Original credits and licenses are preserved.
 
-**Current release: 0.8.1 · Games tab.** Launching in Games, package grouping,
+**0.8.2 menu update · Games tab.** Launching in Games, package grouping,
 installation, installed-DLC detection and the SMB folder-transfer fix have been
 confirmed working on the tester's PS5. Media-tab support is postponed following
 launch failures during testing.
@@ -29,7 +29,20 @@ launch failures during testing.
 - **Recursive discovery:** find packages and extracted games in nested folders.
 - **Folder-game fixes:** correct game paths and sizes, plus more reliable SMB copies.
 
+### 0.8.2 menu improvements
+
+Updates and DLC now have separate views. Use Left/Right on an action to switch;
+use Left/Right on a package to inspect its copy locations. Select all DLC,
+Clear selection and the selected-size summary help prepare an installation.
+Metadata-equivalent copies share one row and are queued once; different versions
+and sizes stay separate. Copy matching does not verify file hashes.
+See [0.8.2 notes](docs/RELEASE-NOTES-v0.8.2.md) for batch-size semantics and limits.
+This menu update still needs a full GitHub build and console test.
+
 ## Screenshots
+
+The screenshots below show the console-tested 0.8.1 interface.
+
 
 ### Game library
 
@@ -114,7 +127,7 @@ the features listed above; this is not a claim of testing on every firmware.
    [ps5upload](https://github.com/phantomptr/ps5upload). From a Mac or Linux
    terminal, this works too:
    ```sh
-   nc -w 5 192.168.1.123 9021 < NASBridge-Plus-0.8.1.elf   # your PS5's IP address
+   nc -w 5 192.168.1.123 9021 < NASBridge-Plus-0.8.2.elf   # your PS5's IP address
    ```
 4. A notification says when it's installed. NASBridge then appears on the home
    screen within a few seconds.

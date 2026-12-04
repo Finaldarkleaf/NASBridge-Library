@@ -1,0 +1,34 @@
+# NASBridge Plus 0.8.2
+
+## Added
+
+- Separate Updates and DLC views. Press Left/Right while focused on an action
+  to switch views; your selections are kept.
+- Select all DLC and Clear selection controls. Clearing resets both views.
+- A selected-package count and size summary before installing selected items.
+- Shorter package names when a repeated game prefix or type suffix can be removed safely.
+- Metadata-equivalent package copies share one row with a copy count. Focus the
+  row and press Left/Right to inspect the NAS locations. Viewing a location does
+  not select that file as a preferred source.
+- Batch installation skips equivalent copies, including copies already queued
+  from another NAS path. Different versions and different sizes remain separate.
+
+## Matching and compatibility
+
+- Copy grouping requires identical full content ID, title ID, category, version
+  and known nonzero file size. This is metadata matching, not a hash/integrity
+  check or proof that the files are byte-identical. No NAS files are changed.
+- Only one update can be selected. Install everything still requires an update
+  choice when matching updates exist; Select all DLC does not choose an update.
+- The size summary describes the explicit selection. Install all DLC, Install
+  everything and Install missing DLC use their own batch rules and retain the
+  existing storage checks before enqueueing.
+- The app retains the Games launch profile and existing app/settings identity.
+- Unconfirmed DLC status stays Unknown; Install missing DLC skips unknown results.
+- Installed update versions and DLC compatibility are not verified.
+- This menu update passes local host checks. Full GitHub build, controller layout
+  and batch installation still require console validation.
+
+Based on [PSBrew's NASBridge](https://github.com/PSBrew/nasbridge) and the
+[original contributors](https://github.com/J7mbo/nasbridge-ps5).
+Original credits and GPL-3.0-or-later licensing are preserved.

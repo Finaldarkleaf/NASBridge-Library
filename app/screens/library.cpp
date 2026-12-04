@@ -32,6 +32,7 @@
 #include "concepts/nas_library.hpp"
 #include "concepts/nas_probe.hpp"
 #include "concepts/package_catalog.hpp"
+#include "concepts/package_menu.hpp"
 #include "concepts/dlc_status.hpp"
 #include "concepts/notify.hpp"
 #include "concepts/queue_panel.hpp"
@@ -2393,6 +2394,23 @@ class Library final : public app::Concept
             if (!xd && x.version != y.version) return package_version_less(y.version, x.version);
             return x.title != y.title ? x.title < y.title : a < b;
         });
+        package_copies_.clear();
+        std::vector<std::string> unique;
+        for (const std::string &entry : package_rows_)
+        {
+            const auto &source = games_[static_cast<std::size_t>(index_of(entry))].source;
+            std::size_t group = 0;
+            for (; group < unique.size(); ++group)
+                if (package_same_copy(source, games_[static_cast<std::size_t>(index_of(unique[group]))].source)) break;
+            if (group == unique.size()) { unique.push_back(entry); package_copies_.push_back({}); }
+            package_copies_[group].push_back(entry);
+        }
+        package_rows_ = std::move(unique);
+        package_view_dlc_ = false;
+        for (const auto &entry : package_rows_)
+            if (package_dlc(games_[static_cast<std::size_t>(index_of(entry))].source.category))
+                package_view_dlc_ = true;
+        package_copy_location_ = 0;
         // Nothing is silently selected: the user chooses the update and DLC.
         package_selected_.resize(package_rows_.size(), false);
         package_focus_ = 0;
@@ -2419,7 +2437,7 @@ class Library final : public app::Concept
         const auto selection = package_install_selection(sources, static_cast<std::size_t>(page_game_),
             selected, mode == 3 ? PackageInstallMode::all_dlc : static_cast<PackageInstallMode>(mode), base.on_ps5);
         if (!selection.error.empty()) { package_message_ = selection.error; return; }
-        std::vector<int> chosen = selection.indices;
+        std::vector<int> chosen = package_unique_indices(sources, selection.indices);
         int missing_unknown = 0;
         if (mode == 3)
         {
@@ -2445,7 +2463,11 @@ class Library final : public app::Concept
         for (int index : chosen)
         {
             const Game &part = games_[static_cast<std::size_t>(index)];
-            if (current.find(part.source.entry) >= 0) continue;
+            bool already_queued = current.find(part.source.entry) >= 0;
+            for (const Game &copy : games_)
+                if (package_same_copy(part.source, copy.source) && current.find(copy.source.entry) >= 0)
+                    already_queued = true;
+            if (already_queued) continue;
             if (!part.source.size_known || part.source.size == 0)
             { package_message_ = "Package size is unknown: " + part.title; return; }
             if (UINT64_MAX - total < part.source.size)
@@ -2484,14 +2506,39 @@ class Library final : public app::Concept
         queue_ = transfers_.queue();
     }
 
+    std::vector<std::size_t> visible_package_rows() const
+    {
+        std::vector<std::size_t> rows;
+        for (std::size_t i = 0; i < package_rows_.size(); ++i)
+        {
+            const int index = index_of(package_rows_[i]);
+            if (index >= 0 && package_dlc(games_[static_cast<std::size_t>(index)].source.category) == package_view_dlc_)
+                rows.push_back(i);
+        }
+        return rows;
+    }
+
     void update_packages(const InputFrame &input, app::Feedback &feedback)
     {
         if (input.is_pressed(Action::back))
         { packages_open_ = false; dlc_status_.watch({}); feedback.play(audio::Cue::back); return; }
-        const int count = 5 + static_cast<int>(package_rows_.size());
+        const auto rows = visible_package_rows();
+        const int count = 7 + static_cast<int>(rows.size());
+        if (input.nav == Direction::left || input.nav == Direction::right)
+        {
+            if (package_focus_ < 7) { package_view_dlc_ = !package_view_dlc_; package_focus_ = 0; }
+            else
+            {
+                const auto &copies = package_copies_[rows[static_cast<std::size_t>(package_focus_ - 7)]];
+                package_copy_location_ = (package_copy_location_ + static_cast<int>(copies.size()) +
+                    (input.nav == Direction::right ? 1 : -1)) % static_cast<int>(copies.size());
+            }
+            feedback.play(audio::Cue::focus);
+        }
         if (input.nav == Direction::up || input.nav == Direction::down)
         {
             package_focus_ = std::clamp(package_focus_ + (input.nav == Direction::down ? 1 : -1), 0, count - 1);
+            package_copy_location_ = 0;
             feedback.play(audio::Cue::focus);
         }
         if (!input.is_pressed(Action::confirm)) return;
@@ -2501,19 +2548,23 @@ class Library final : public app::Concept
             package_message_ = "Checking DLC status...";
         }
         else if (package_focus_ < 4) queue_packages(package_focus_);
+        else if (package_focus_ == 5)
+        {
+            for (std::size_t i = 0; i < package_rows_.size(); ++i)
+                if (package_dlc(games_[static_cast<std::size_t>(index_of(package_rows_[i]))].source.category))
+                    package_selected_[i] = true;
+            package_message_.clear();
+        }
+        else if (package_focus_ == 6)
+        { std::fill(package_selected_.begin(), package_selected_.end(), false); package_message_.clear(); }
         else
         {
-            const std::size_t row = static_cast<std::size_t>(package_focus_ - 5);
-            const int index = index_of(package_rows_[row]);
-            if (index < 0) return;
+            const std::size_t row = rows[static_cast<std::size_t>(package_focus_ - 7)];
             const bool selecting = !package_selected_[row];
-            if (selecting && !package_dlc(games_[static_cast<std::size_t>(index)].source.category))
+            if (selecting && !package_view_dlc_)
                 for (std::size_t i = 0; i < package_rows_.size(); ++i)
-                {
-                    const int other = index_of(package_rows_[i]);
-                    if (other >= 0 && !package_dlc(games_[static_cast<std::size_t>(other)].source.category))
+                    if (!package_dlc(games_[static_cast<std::size_t>(index_of(package_rows_[i]))].source.category))
                         package_selected_[i] = false;
-                }
             package_selected_[row] = selecting;
             package_message_.clear();
         }
@@ -2526,55 +2577,74 @@ class Library final : public app::Concept
         ui::Painter paint(list, context_.fonts, theme, glass);
         list.rounded_rect({160, 90, 1600, 890}, 24, Color::rgb(0x10131f, 0.98f));
         paint.heading("Updates and DLC", 208, 150, 34);
-        paint.body("Choose one update and any DLC. Install everything includes all DLC and the selected update.",
-                   208, 192, 22, theme.text_muted);
-        int installed = 0, missing = 0, unknown = 0;
-        std::set<std::string> counted;
-        for (const std::string &entry : package_rows_)
+        int installed = 0, missing = 0, unknown = 0, updates = 0, dlc = 0, picked = 0;
+        std::uint64_t bytes = 0;
+        bool size_unknown = false;
+        for (std::size_t i = 0; i < package_rows_.size(); ++i)
         {
-            const int index = index_of(entry);
-            if (index < 0) continue;
-            const Game &part = games_[static_cast<std::size_t>(index)];
-            if (!package_dlc(part.source.category) || !counted.insert(part.source.content_id).second) continue;
+            const Game &part = games_[static_cast<std::size_t>(index_of(package_rows_[i]))];
+            if (package_selected_[i])
+            {
+                ++picked;
+                if (!part.source.size_known || UINT64_MAX - bytes < part.source.size) size_unknown = true;
+                else bytes += part.source.size;
+            }
+            if (!package_dlc(part.source.category)) { ++updates; continue; }
+            ++dlc;
             const DlcState state = dlc_snapshot_.state(part.source.content_id);
             if (state == DlcState::installed) ++installed;
             else if (state == DlcState::missing) ++missing;
             else ++unknown;
         }
-        const std::string summary = "DLC: " + std::to_string(installed) + " installed, " +
-            std::to_string(missing) + " not installed, " + std::to_string(unknown) + " unknown" +
-            (dlc_snapshot_.checking ? " - Checking..." : "");
-        paint.body(summary, 208, 226, 21, theme.text_muted);
-        const int count = 5 + static_cast<int>(package_rows_.size());
-        const int start = std::max(0, package_focus_ - 7);
-        const char *buttons[] = {"Install selected update / DLC", "Install all DLC", "Install everything", "Install missing DLC", "Refresh DLC status"};
-        for (int row = start; row < std::min(count, start + 8); ++row)
+        const std::string views = std::string(package_view_dlc_ ? "Updates " : "[Updates ") +
+            std::to_string(updates) + (package_view_dlc_ ? "   |   [DLC " : "]   |   DLC ") +
+            std::to_string(dlc) + (package_view_dlc_ ? "]" : "");
+        paint.body(views + "     Left / right on actions: switch view", 208, 190, 22, theme.primary);
+        paint.body("DLC: " + std::to_string(installed) + " installed, " + std::to_string(missing) +
+            " not installed, " + std::to_string(unknown) + " unknown" + (dlc_snapshot_.checking ? " - Checking..." : ""),
+            208, 225, 21, theme.text_muted);
+        paint.body("Selected: " + std::to_string(picked) + " packages - " +
+            (size_unknown ? std::string("size unknown") : gigabytes(static_cast<double>(bytes) / 1e9)) +
+            "   |   All DLC / Everything use their own batch selection", 208, 258, 20, theme.text_muted);
+        const auto rows = visible_package_rows();
+        const int count = 7 + static_cast<int>(rows.size());
+        const int start = std::max(0, package_focus_ - 9);
+        const char *buttons[] = {"Install selected update / DLC", "Install all DLC", "Install everything", "Install missing DLC", "Refresh DLC status", "Select all DLC", "Clear selection (updates and DLC)"};
+        for (int row = start; row < std::min(count, start + 10); ++row)
         {
             std::string label;
-            if (row < 5) label = buttons[row];
+            if (row < 7) label = buttons[row];
             else
             {
-                const std::size_t item = static_cast<std::size_t>(row - 5);
-                const int index = index_of(package_rows_[item]);
-                if (index < 0) continue;
-                const Game &part = games_[static_cast<std::size_t>(index)];
+                const std::size_t item = rows[static_cast<std::size_t>(row - 7)];
+                const Game &part = games_[static_cast<std::size_t>(index_of(package_rows_[item]))];
                 label = package_selected_[item] ? "[x] " : "[ ] ";
-                if (package_dlc(part.source.category))
-                    label += std::string("DLC [") + dlc_state_label(dlc_snapshot_.state(part.source.content_id)) + "]: ";
-                else label += "Update: ";
-                label += part.title + "  v" + part.version + "  " + gigabytes(part.size_gb);
-                if (queue_.find(part.source.entry) >= 0) label += "  (queued)";
+                if (package_view_dlc_)
+                    label += std::string("[") + dlc_state_label(dlc_snapshot_.state(part.source.content_id)) + "] ";
+                label += package_menu_title(part.title, games_[static_cast<std::size_t>(page_game_)].title) +
+                    "  v" + part.version + "  " + gigabytes(part.size_gb);
+                if (package_copies_[item].size() > 1)
+                    label += "  (" + std::to_string(package_copies_[item].size()) + " copies)";
+                for (const auto &copy : package_copies_[item])
+                    if (queue_.find(copy) >= 0) { label += "  (queued)"; break; }
             }
             ui::Look look;
             look.focus = row == package_focus_ ? 1.0f : 0.0f;
-            paint.button({208, 262.0f + (row - start) * 68.0f, 1504, 56},
-                         ui::fit_label(paint, label, 23, 1440),
-                         row < 4 ? ui::ButtonKind::primary : ui::ButtonKind::secondary, look);
+            paint.button({208, 292.0f + (row - start) * 51.0f, 1504, 44},
+                ui::fit_label(paint, label, 20, 1440),
+                row < 4 ? ui::ButtonKind::primary : ui::ButtonKind::secondary, look);
         }
-        paint.body(ui::fit_label(paint, package_message_, 22, 1504), 208, 855, 22, theme.primary);
-        paint.body("D-pad: move    Cross: select / install    Circle: back    " +
-                   std::to_string(package_focus_ + 1) + "/" + std::to_string(count),
-                   208, 921, 22, theme.text_muted);
+        if (rows.empty()) paint.body("No matching packages in this view.", 208, 812, 20, theme.text_muted);
+        if (package_focus_ >= 7)
+        {
+            const auto &copies = package_copies_[rows[static_cast<std::size_t>(package_focus_ - 7)]];
+            const std::size_t location = static_cast<std::size_t>(package_copy_location_) % copies.size();
+            paint.body(ui::fit_label(paint, "Location " + std::to_string(location + 1) + "/" +
+                std::to_string(copies.size()) + ": " + copies[location], 18, 1504), 208, 830, 18, theme.text_muted);
+        }
+        paint.body(ui::fit_label(paint, package_message_, 20, 1504), 208, 869, 20, theme.primary);
+        paint.body("D-pad: move    Left/right: view or copy location    Cross: select / install    Circle: back",
+                   208, 921, 20, theme.text_muted);
     }
 
     DlcStatusWatcher dlc_status_;
@@ -2583,6 +2653,9 @@ class Library final : public app::Concept
     int package_focus_ = 0;
     std::vector<std::string> package_rows_;
     std::vector<bool> package_selected_;
+    std::vector<std::vector<std::string>> package_copies_;
+    bool package_view_dlc_ = true;
+    int package_copy_location_ = 0;
     std::string package_message_;
 
     app::Context &context_;

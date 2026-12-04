@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../app/screens/package_catalog.hpp"
+#include "../app/screens/package_menu.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <map>
@@ -19,6 +20,8 @@ void check(bool value, const char *name)
 struct Package
 {
     std::string entry, category, title_id, content_id, version;
+    std::uint64_t size = 0;
+    bool size_known = false;
 };
 struct Entry
 {
@@ -122,5 +125,39 @@ int main()
     scan =
         discover_packages(std::vector<Entry>{{"PS5", true}}, list, [] { return true; }, progress);
     check(scan.cancelled && scan.files.empty(), "cancellation stops discovery");
+    auto copy = p[1]; copy.size = 100; copy.size_known = true;
+    auto other = copy; other.entry = "Other/DLC.pkg";
+    check(package_same_copy(copy, other), "equivalent metadata at different paths groups copies");
+    other.version = "02.000.000";
+    check(!package_same_copy(copy, other), "different versions stay separate");
+    other = copy; other.size++;
+    check(!package_same_copy(copy, other), "different sizes stay separate");
+    other = copy; other.size_known = false;
+    check(!package_same_copy(copy, other), "unknown sizes never group");
+    other = copy; other.content_id.clear();
+    check(!package_same_copy(copy, other), "missing content IDs never group");
+    other = copy; other.category = "gp";
+    check(!package_same_copy(copy, other), "updates and DLC never merge");
+    other = copy; other.title_id = "PPSA99999";
+    check(!package_same_copy(copy, other), "conflicting title IDs never merge");
+    other = copy; other.version.clear();
+    check(!package_same_copy(copy, other), "unknown versions never merge");
+    check(package_menu_title("Avatar - Expansion (add-on)", "Avatar") == "Expansion", "strip repeated game prefix and type suffix");
+    check(package_menu_title("Avatar: Expansion", "Avatar") == "Expansion", "strip colon prefix");
+    check(package_menu_title("Avatarland", "Avatar") == "Avatarland", "partial name is not stripped");
+    check(package_menu_title("Avatar", "Avatar") == "Avatar", "base-only title stays readable");
+    check(package_menu_title("Unrelated Pack (add-on)", "Avatar") == "Unrelated Pack", "keep unrelated title");
+    auto batch = p;
+    for (auto &part : batch) { part.size = 100; part.size_known = true; }
+    batch.push_back(batch[1]); batch.back().entry = "Duplicate/DLC.pkg";
+    batch.push_back(batch[2]); batch.back().entry = "Duplicate/Update.pkg";
+    auto batch_all = package_install_selection(batch, 0, {batch[2].entry}, PackageInstallMode::everything, false);
+    check(package_unique_indices(batch, batch_all.indices).size() == 4, "everything queues base, one update and two unique DLC");
+    auto dlcs = package_install_selection(batch, 0, {}, PackageInstallMode::all_dlc, true);
+    check(package_unique_indices(batch, dlcs.indices).size() == 2, "all DLC queues each metadata-equivalent add-on once");
+    check(package_unique_indices(batch, {2,6}).size() == 1, "duplicate update copies collapse in queue selection");
+    check(package_unique_indices(batch, {2,4}).size() == 2, "different update versions remain available");
+    batch[5].size_known = false;
+    check(package_unique_indices(batch, {1,5}).size() == 2, "unknown-sized copy stays independent in batches");
     std::cout << checks << " package catalogue checks passed\n";
 }

@@ -1,57 +1,43 @@
 # Changelog
 
-# NASBridge Plus 0.8.1
-
-The first NASBridge Plus release, based on NASBridge 0.8.0-beta.20. This fork
-focuses on organizing game packages, managing updates and DLC, and making
-extracted-game transfers more reliable.
+# NASBridge Plus 0.8.2
 
 ## Added
 
-- **Per-game updates and DLC:** matching packages appear inside the game's detail
-  page, keeping the main library focused on base games.
-- **Flexible installation:** select one update and individual DLC, install all
-  DLC, or queue the base game, selected update and DLC with Install everything.
-- **DLC status checks:** show Installed, Not installed or Unknown using each DLC's
-  full content ID. Includes Refresh DLC status and Install missing DLC.
-- **Recursive package discovery:** scan existing game and DLC subfolders without
-  requiring a flat library. Unknown or ambiguous packages remain separate.
-- **NASBridge Plus branding:** updated app name, loading-screen text, installer
-  notifications, release filenames and release-page titles.
-- **Media-category metadata:** the app now requests placement in the PS5's Media tab.
+- Separate Updates and DLC views. Press Left/Right while focused on an action
+  to switch views; your selections are kept.
+- Select all DLC and Clear selection controls. Clearing resets both views.
+- A selected-package count and size summary before installing selected items.
+- Shorter package names when a repeated game prefix or type suffix can be removed safely.
+- Metadata-equivalent package copies share one row with a copy count. Focus the
+  row and press Left/Right to inspect the NAS locations. Viewing a location does
+  not select that file as a preferred source.
+- Batch installation skips equivalent copies, including copies already queued
+  from another NAS path. Different versions and different sizes remain separate.
 
-## Fixed
+## Matching and compatibility
 
-- Improved PS5 base, update and DLC detection when packages omit a text category.
-- Prevented unknown packages and add-ons from inheriting the base game's installed
-  status or offering an action that could delete that base game.
-- Fixed extracted games being identified as their enclosing collection folder,
-  hiding sibling games and displaying the collection's total size.
-- Measure and copy the actual extracted-game folder; refresh cached sizes.
-- Fixed SMB folder-transfer instability by reusing one connection across small
-  and large files. Connection-limit errors now receive a longer, bounded retry delay.
-- Allow same-named PKG files in different folders to have distinct install queue identities.
-- Display small package sizes in KB or MB instead of rounding them to 0.0 GB.
+- Copy grouping requires identical full content ID, title ID, category, version
+  and known nonzero file size. This is metadata matching, not a hash/integrity
+  check or proof that the files are byte-identical. No NAS files are changed.
+- Only one update can be selected. Install everything still requires an update
+  choice when matching updates exist; Select all DLC does not choose an update.
+- The size summary describes the explicit selection. Install all DLC, Install
+  everything and Install missing DLC use their own batch rules and retain the
+  existing storage checks before enqueueing.
+- The app retains the Games launch profile and existing app/settings identity.
+- Unconfirmed DLC status stays Unknown; Install missing DLC skips unknown results.
+- Installed update versions and DLC compatibility are not verified.
+- This menu update passes local host checks. Full GitHub build, controller layout
+  and batch installation still require console validation.
 
-## Upgrade notes and known limitations
+Based on [PSBrew's NASBridge](https://github.com/PSBrew/nasbridge) and the
+[original contributors](https://github.com/J7mbo/nasbridge-ps5).
+Original credits and GPL-3.0-or-later licensing are preserved.
 
-- The app retains its existing title ID and saved-data locations for in-place updates.
-- Corrected Media launch metadata after a tester reported CE-100022-5:
-  removed the amm block while retaining the build-required Media badge 2
-  and omitting gameIntent. This
-  corrective build still requires console validation.
-- Existing PS5 tiles may retain a cached name or category until refreshed or
-  re-registered. **Media placement and this branding update still need console validation.**
-- Installed DLC detection, grouping, installation and the SMB folder-transfer fix
-  were reported working on the tester's PS5. Uninstalled DLC can still show
-  Unknown. Install missing DLC skips unknown results rather than assuming absence.
-- Installed update versions and DLC compatibility are not verified. Matching
-  requires a unique recognized base package and consistent identifiers.
-- A partly copied file may restart from its beginning when an SMB folder copy
-  resumes; completed files are retained.
+## 0.8.1
 
-## Credits
-
-Based on [PSBrew's NASBridge](https://github.com/PSBrew/nasbridge) and the work of
-the [original NASBridge contributors](https://github.com/J7mbo/nasbridge-ps5).
-Original credits, third-party notices and the GPL-3.0-or-later license are preserved.
+Introduced per-game updates/DLC, batch installation, DLC status checks, recursive
+package discovery, folder-game identity/size fixes, SMB folder-copy stability
+and NASBridge Plus branding. Confirmed working on the tester's PS5 using the Games tab.
+Media placement was reverted following launch failures.

@@ -426,7 +426,7 @@ $(HOST_TRANSFER) $(HOST_PICKER) $(HOST_COUNT) $(HOST_FFPFSC) $(HOST_LOCK) $(HOST
 # and work folder each): run-transfer runs all three.
 TRANSFER_PARTS := run-transfer-1 run-transfer-2 run-transfer-3
 HOST_RUNS := run-installer run-release $(TRANSFER_PARTS) run-picker run-count run-ffpfsc run-lock \
-  run-queue run-delete run-smb run-smb-nas run-package-catalog run-pkg-reader run-dlc-status run-dlc-helper-protocol run-dlc-helper-logic run-dlc-watcher run-folder-games run-smb-folder-policy
+  run-queue run-delete run-smb run-smb-nas run-package-catalog run-pkg-reader run-dlc-status run-dlc-helper-protocol run-dlc-helper-logic run-dlc-watcher run-folder-games run-smb-folder-policy run-package-menu
 .PHONY: $(HOST_RUNS) run-transfer
 run-installer: selftest $(HOST_INSTALLER)
 	python3 -u tests/test_installer.py
@@ -468,7 +468,7 @@ clean:
 	rm -rf $(BUILD_DIR) build/host $(APP_WORK) $(KIT_WORK) $(INSTALLER) $(HELPER) $(COPIER) $(OUT_DIR)/NASBridge-*.elf $(OUT_DIR)/app $(OUT_DIR)/snapshots $(OUT_DIR)/kit-lab $(OUT_DIR)/kit-snapshots
 
 # Pure package discovery, matching and install-order tests (no UI/NAS needed).
-build/host/test_package_catalog: tests/test_package_catalog.cpp app/screens/package_catalog.hpp app/screens/pkg_type.hpp
+build/host/test_package_catalog: tests/test_package_catalog.cpp app/screens/package_catalog.hpp app/screens/package_menu.hpp app/screens/pkg_type.hpp
 	@mkdir -p $(@D)
 	clang++-18 -std=c++17 -Wall -Wextra -Werror -o $@ $<
 run-package-catalog: build/host/test_package_catalog
@@ -513,3 +513,7 @@ build/host/test_smb_folder_policy: tests/test_smb_folder_policy.cpp app/screens/
 	clang++-18 -std=c++17 -Wall -Wextra -Werror -o $@ $<
 run-smb-folder-policy: build/host/test_smb_folder_policy
 	$<
+
+# Compile the actual menu methods with a host UI/input adapter.
+run-package-menu:
+	python3 tests/run_package_menu.py
