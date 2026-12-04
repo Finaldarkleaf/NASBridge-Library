@@ -93,12 +93,14 @@ void DlcStatusWatcher::watch(std::vector<std::string> ids)
     shared_->ids = std::move(ids);
     ++shared_->generation;
     shared_->latest = {};
+    shared_->latest.checking = !shared_->ids.empty();
 }
 void DlcStatusWatcher::refresh()
 {
     std::lock_guard<std::mutex> hold(shared_->lock);
     ++shared_->generation;
     shared_->latest = {};
+    shared_->latest.checking = !shared_->ids.empty();
 }
 DlcStatusSnapshot DlcStatusWatcher::latest() const
 {

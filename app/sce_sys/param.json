@@ -10,7 +10,7 @@
   "conceptId": "62737",
   "contentBadgeType": 1,
   "contentId": "UP9000-LAPY62737_00-NASBRIDGE0000001",
-  "contentVersion": "00.008.002",
+  "contentVersion": "00.008.003",
   "downloadDataSize": 1024,
   "kernel": {
     "cpuPageTableSize": 268435456,

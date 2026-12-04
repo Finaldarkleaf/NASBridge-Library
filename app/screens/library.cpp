@@ -2381,6 +2381,7 @@ class Library final : public app::Concept
 
     void open_packages(const Game &base)
     {
+        package_preview_open_ = false;
         package_rows_.clear();
         package_selected_.clear();
         for (const Game &part : games_)
@@ -2422,11 +2423,11 @@ class Library final : public app::Concept
             if (package_dlc(part.source.category)) ids.push_back(part.source.content_id);
         }
         dlc_status_.watch(std::move(ids));
-        dlc_snapshot_ = {};
+        dlc_snapshot_ = dlc_status_.latest();
         packages_open_ = true;
     }
 
-    void queue_packages(int mode)
+    void queue_packages(int mode, bool confirmed = false)
     {
         const Game &base = games_[static_cast<std::size_t>(page_game_)];
         std::vector<NasGame> sources;
@@ -2483,6 +2484,17 @@ class Library final : public app::Concept
         const bool known = internal ? internal->total > 0 : space_.known;
         if (known && static_cast<double>(total) + current.queued_for(kInternalGames) > free)
         { package_message_ = "Not enough internal storage for the selected packages."; return; }
+        if (!confirmed || package_preview_indices_ != pending || package_preview_bytes_ != total)
+        {
+            package_preview_mode_ = mode;
+            package_preview_indices_ = pending;
+            package_preview_bytes_ = total;
+            package_preview_unknown_ = missing_unknown;
+            package_preview_open_ = true;
+            package_preview_focus_ = 0; // Cancel is the initial choice.
+            package_message_.clear();
+            return;
+        }
         int added = 0;
         for (int index : pending)
         {
@@ -2499,7 +2511,7 @@ class Library final : public app::Concept
             }
             ++added;
         }
-        package_message_ = std::to_string(added) + " packages added to the queue.";
+        package_message_ = std::to_string(added) + (added == 1 ? " package added to the queue." : " packages added to the queue.");
         if (mode == 3 && missing_unknown > 0)
             package_message_ += " " + std::to_string(missing_unknown) + " unknown skipped.";
         dlc_status_.refresh();
@@ -2520,6 +2532,18 @@ class Library final : public app::Concept
 
     void update_packages(const InputFrame &input, app::Feedback &feedback)
     {
+        if (package_preview_open_)
+        {
+            if (input.is_pressed(Action::back)) { package_preview_open_ = false; return; }
+            if (input.nav == Direction::up || input.nav == Direction::down)
+                package_preview_focus_ = 1 - package_preview_focus_;
+            if (input.is_pressed(Action::confirm))
+            {
+                package_preview_open_ = false;
+                if (package_preview_focus_ == 1) queue_packages(package_preview_mode_, true);
+            }
+            return;
+        }
         if (input.is_pressed(Action::back))
         { packages_open_ = false; dlc_status_.watch({}); feedback.play(audio::Cue::back); return; }
         const auto rows = visible_package_rows();
@@ -2544,7 +2568,7 @@ class Library final : public app::Concept
         if (!input.is_pressed(Action::confirm)) return;
         if (package_focus_ == 4)
         {
-            dlc_status_.refresh(); dlc_snapshot_ = {};
+            dlc_status_.refresh(); dlc_snapshot_ = dlc_status_.latest();
             package_message_ = "Checking DLC status...";
         }
         else if (package_focus_ < 4) queue_packages(package_focus_);
@@ -2576,6 +2600,25 @@ class Library final : public app::Concept
         const ui::Theme &theme = acrylic();
         ui::Painter paint(list, context_.fonts, theme, glass);
         list.rounded_rect({160, 90, 1600, 890}, 24, Color::rgb(0x10131f, 0.98f));
+        if (package_preview_open_)
+        {
+            paint.heading("Review installation", 208, 150, 34);
+            paint.body(std::to_string(package_preview_indices_.size()) + " packages - " +
+                gigabytes(static_cast<double>(package_preview_bytes_) / 1e9), 208, 210, 26, theme.primary);
+            paint.body("Duplicate copies and packages already queued are excluded.", 208, 255, 22, theme.text_muted);
+            paint.body("Installed DLC included in this batch will be reinstalled.", 208, 292, 22, theme.text_muted);
+            paint.body("This is the package transfer size; final installed space may differ.", 208, 329, 22, theme.text_muted);
+            if (package_preview_unknown_ > 0)
+                paint.body(std::to_string(package_preview_unknown_) + " unknown DLC skipped.", 208, 366, 22, theme.text_muted);
+            for (int i = 0; i < 2; ++i)
+            {
+                ui::Look look; look.focus = package_preview_focus_ == i ? 1.0f : 0.0f;
+                paint.button({208, 440.0f + i * 80.0f, 1504, 60}, i == 0 ? "Cancel" : "Confirm installation",
+                    i == 0 ? ui::ButtonKind::secondary : ui::ButtonKind::primary, look);
+            }
+            paint.body("Up/down: choose    Cross: confirm    Circle: cancel", 208, 921, 22, theme.text_muted);
+            return;
+        }
         paint.heading("Updates and DLC", 208, 150, 34);
         int installed = 0, missing = 0, unknown = 0, updates = 0, dlc = 0, picked = 0;
         std::uint64_t bytes = 0;
@@ -2600,7 +2643,7 @@ class Library final : public app::Concept
             std::to_string(updates) + (package_view_dlc_ ? "   |   [DLC " : "]   |   DLC ") +
             std::to_string(dlc) + (package_view_dlc_ ? "]" : "");
         paint.body(views + "     Left / right on actions: switch view", 208, 190, 22, theme.primary);
-        paint.body("DLC: " + std::to_string(installed) + " installed, " + std::to_string(missing) +
+        paint.body(dlc_snapshot_.checking ? "DLC status: Checking..." : "DLC: " + std::to_string(installed) + " installed, " + std::to_string(missing) +
             " not installed, " + std::to_string(unknown) + " unknown" + (dlc_snapshot_.checking ? " - Checking..." : ""),
             208, 225, 21, theme.text_muted);
         paint.body("Selected: " + std::to_string(picked) + " packages - " +
@@ -2620,7 +2663,7 @@ class Library final : public app::Concept
                 const Game &part = games_[static_cast<std::size_t>(index_of(package_rows_[item]))];
                 label = package_selected_[item] ? "[x] " : "[ ] ";
                 if (package_view_dlc_)
-                    label += std::string("[") + dlc_state_label(dlc_snapshot_.state(part.source.content_id)) + "] ";
+                    label += std::string("[") + (dlc_snapshot_.checking ? "Checking..." : dlc_state_label(dlc_snapshot_.state(part.source.content_id))) + "] ";
                 label += package_menu_title(part.title, games_[static_cast<std::size_t>(page_game_)].title) +
                     "  v" + part.version + "  " + gigabytes(part.size_gb);
                 if (package_copies_[item].size() > 1)
@@ -2650,6 +2693,10 @@ class Library final : public app::Concept
     DlcStatusWatcher dlc_status_;
     DlcStatusSnapshot dlc_snapshot_;
     bool packages_open_ = false;
+    bool package_preview_open_ = false;
+    int package_preview_focus_ = 0, package_preview_mode_ = 0, package_preview_unknown_ = 0;
+    std::vector<int> package_preview_indices_;
+    std::uint64_t package_preview_bytes_ = 0;
     int package_focus_ = 0;
     std::vector<std::string> package_rows_;
     std::vector<bool> package_selected_;

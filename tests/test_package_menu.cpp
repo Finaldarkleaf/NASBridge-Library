@@ -38,7 +38,7 @@ struct Game { Source source; std::string parent_entry, title, version; double si
 enum class DlcState { installed, missing, unknown };
 inline const char *dlc_state_label(DlcState) { return "Unknown"; }
 struct Snapshot { bool checking=false; DlcState state(const std::string &) const { return DlcState::unknown; } };
-struct Watcher { void watch(std::vector<std::string>) {} void refresh() {} };
+struct Watcher { void watch(std::vector<std::string>) {} void refresh() {} Snapshot latest() const { return {}; } };
 struct Queue { int find(const std::string &) const { return -1; } };
 class Menu {
 public:
@@ -50,6 +50,10 @@ public:
     bool package_view_dlc_=true, packages_open_=false;
     int package_copy_location_=0, package_focus_=0, page_game_=0, queued_mode=-1;
     std::string package_message_;
+    bool package_preview_open_=false;
+    int package_preview_focus_=0, package_preview_mode_=0, package_preview_unknown_=0;
+    std::vector<int> package_preview_indices_;
+    std::uint64_t package_preview_bytes_=0;
     Watcher dlc_status_; Snapshot dlc_snapshot_; Queue queue_;
     int index_of(const std::string &entry) const {
         for (std::size_t i=0;i<games_.size();++i) if(games_[i].source.entry==entry) return static_cast<int>(i);
@@ -57,7 +61,7 @@ public:
     }
     ui::Theme acrylic() const { return {}; }
     std::string gigabytes(double n) const { return std::to_string(n); }
-    void queue_packages(int n) { queued_mode=n; }
+    void queue_packages(int n, bool = false) { queued_mode=n; }
     #include "package_menu_implementation.inc"
 };
 int main() {
@@ -94,8 +98,27 @@ int main() {
     for(const auto &line:ui::Painter::text) if(line.find("Location 2/2: b")!=std::string::npos) location=true;
     assert(location);
     m.package_focus_=2; m.update_packages({Direction::none,true,false},feedback); assert(m.queued_mode==2);
+    m.package_preview_open_=true; m.package_preview_indices_={1,2}; m.package_preview_bytes_=200;
+    ui::Painter::text.clear(); m.draw_packages(draw,0);
+    assert(ui::Painter::text.front()=="Review installation");
+    m.queued_mode=-1; m.update_packages({Direction::none,true,false},feedback);
+    assert(!m.package_preview_open_ && m.queued_mode==-1); // default Cancel
+    m.package_preview_open_=true; m.package_preview_mode_=1;
+    m.update_packages({Direction::down,false,false},feedback);
+    m.update_packages({Direction::none,true,false},feedback);
+    assert(m.queued_mode==1 && !m.package_preview_open_);
+    m.package_preview_open_=true;
+    m.update_packages({Direction::none,false,true},feedback);
+    assert(!m.package_preview_open_ && m.packages_open_);
+    m.dlc_snapshot_.checking=true; ui::Painter::text.clear(); m.draw_packages(draw,0);
+    bool checking=false;
+    for(const auto &line:ui::Painter::text) {
+        if(line.find("[Checking...]")!=std::string::npos) checking=true;
+        assert(line.find("[Unknown]")==std::string::npos);
+    }
+    assert(checking);
     m.update_packages({Direction::none,false,true},feedback); assert(!m.packages_open_);
     m.games_.resize(1); m.open_packages(m.games_[0]); m.draw_packages(draw,0);
     assert(m.visible_package_rows().empty());
-    puts("12 production menu interaction checks passed");
+    puts("17 production menu interaction checks passed");
 }

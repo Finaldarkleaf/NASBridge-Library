@@ -52,6 +52,7 @@ int main()
     block_query.store(true);
     entered.store(false);
     watcher.refresh();
+    check(watcher.latest().checking, "refresh immediately exposes Checking state");
     check(watcher.latest().state(a) == DlcState::unknown,
           "refresh invalidates prior result immediately");
     check(wait_until([&] { return entered.load(); }), "refresh launches a new query");
