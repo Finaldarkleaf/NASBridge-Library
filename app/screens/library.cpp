@@ -2491,6 +2491,7 @@ class Library final : public app::Concept
             package_preview_bytes_ = total;
             package_preview_unknown_ = missing_unknown;
             package_preview_open_ = true;
+            package_preview_scroll_ = 0;
             package_preview_focus_ = 0; // Cancel is the initial choice.
             package_message_.clear();
             return;
@@ -2537,6 +2538,10 @@ class Library final : public app::Concept
             if (input.is_pressed(Action::back)) { package_preview_open_ = false; return; }
             if (input.nav == Direction::up || input.nav == Direction::down)
                 package_preview_focus_ = 1 - package_preview_focus_;
+            if (input.nav == Direction::left || input.nav == Direction::right)
+                package_preview_scroll_ = std::clamp(package_preview_scroll_ +
+                    (input.nav == Direction::right ? 5 : -5), 0,
+                    std::max(0, static_cast<int>(package_preview_indices_.size()) - 5));
             if (input.is_pressed(Action::confirm))
             {
                 package_preview_open_ = false;
@@ -2603,20 +2608,37 @@ class Library final : public app::Concept
         if (package_preview_open_)
         {
             paint.heading("Review installation", 208, 150, 34);
-            paint.body(std::to_string(package_preview_indices_.size()) + " packages - " +
+            paint.body(std::to_string(package_preview_indices_.size()) +
+                (package_preview_indices_.size() == 1 ? " package - " : " packages - ") +
                 gigabytes(static_cast<double>(package_preview_bytes_) / 1e9), 208, 210, 26, theme.primary);
             paint.body("Duplicate copies and packages already queued are excluded.", 208, 255, 22, theme.text_muted);
             paint.body("Installed DLC included in this batch will be reinstalled.", 208, 292, 22, theme.text_muted);
             paint.body("This is the package transfer size; final installed space may differ.", 208, 329, 22, theme.text_muted);
             if (package_preview_unknown_ > 0)
                 paint.body(std::to_string(package_preview_unknown_) + " unknown DLC skipped.", 208, 366, 22, theme.text_muted);
+            const int end = std::min(static_cast<int>(package_preview_indices_.size()), package_preview_scroll_ + 5);
+            for (int row = package_preview_scroll_; row < end; ++row)
+            {
+                const Game &part = games_[static_cast<std::size_t>(package_preview_indices_[static_cast<std::size_t>(row)])];
+                const std::string type = package_dlc(part.source.category) ? "DLC" :
+                    (package_addition(part.source.category) ? "Update" : "Base game");
+                const std::string label = std::to_string(row + 1) + ". " + type + ": " +
+                    package_menu_title(part.title, games_[static_cast<std::size_t>(page_game_)].title) +
+                    "  v" + part.version + "  " + gigabytes(static_cast<double>(part.source.size) / 1e9);
+                paint.body(ui::fit_label(paint, label, 21, 1504), 208,
+                    420.0f + (row - package_preview_scroll_) * 47.0f, 21, theme.text_muted);
+            }
+            if (!package_preview_indices_.empty())
+                paint.body("Showing " + std::to_string(package_preview_scroll_ + 1) + "-" +
+                    std::to_string(end) + " of " + std::to_string(package_preview_indices_.size()) +
+                    "  |  Left/right: scroll packages", 208, 675, 19, theme.text_muted);
             for (int i = 0; i < 2; ++i)
             {
                 ui::Look look; look.focus = package_preview_focus_ == i ? 1.0f : 0.0f;
-                paint.button({208, 440.0f + i * 80.0f, 1504, 60}, i == 0 ? "Cancel" : "Confirm installation",
+                paint.button({208, 718.0f + i * 70.0f, 1504, 60}, i == 0 ? "Cancel" : "Confirm installation",
                     i == 0 ? ui::ButtonKind::secondary : ui::ButtonKind::primary, look);
             }
-            paint.body("Up/down: choose    Cross: confirm    Circle: cancel", 208, 921, 22, theme.text_muted);
+            paint.body("Up/down: choose    Left/right: packages    Cross: confirm    Circle: cancel", 208, 921, 22, theme.text_muted);
             return;
         }
         paint.heading("Updates and DLC", 208, 150, 34);
@@ -2646,7 +2668,7 @@ class Library final : public app::Concept
         paint.body(dlc_snapshot_.checking ? "DLC status: Checking..." : "DLC: " + std::to_string(installed) + " installed, " + std::to_string(missing) +
             " not installed, " + std::to_string(unknown) + " unknown" + (dlc_snapshot_.checking ? " - Checking..." : ""),
             208, 225, 21, theme.text_muted);
-        paint.body("Selected: " + std::to_string(picked) + " packages - " +
+        paint.body("Selected: " + std::to_string(picked) + (picked == 1 ? " package - " : " packages - ") +
             (size_unknown ? std::string("size unknown") : gigabytes(static_cast<double>(bytes) / 1e9)) +
             "   |   All DLC / Everything use their own batch selection", 208, 258, 20, theme.text_muted);
         const auto rows = visible_package_rows();
@@ -2694,6 +2716,7 @@ class Library final : public app::Concept
     DlcStatusSnapshot dlc_snapshot_;
     bool packages_open_ = false;
     bool package_preview_open_ = false;
+    int package_preview_scroll_ = 0;
     int package_preview_focus_ = 0, package_preview_mode_ = 0, package_preview_unknown_ = 0;
     std::vector<int> package_preview_indices_;
     std::uint64_t package_preview_bytes_ = 0;

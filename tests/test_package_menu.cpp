@@ -17,7 +17,7 @@ struct Painter {
     Painter(gfx::DrawList &, int, const Theme &, unsigned) {}
     void heading(const std::string &s, float, float, int) { text.push_back(s); }
     void body(const std::string &s, float, float, int, int) { text.push_back(s); }
-    void button(Rect r, const std::string &s, int, Look) { assert(r.y+r.h<830); text.push_back(s); }
+    void button(Rect r, const std::string &s, int, Look) { assert(r.y+r.h<860); text.push_back(s); }
     void button(Rect r, const std::string &s, ButtonKind, Look l) { button(r,s,0,l); }
 };
 inline std::string fit_label(Painter &,const std::string &s,int,int) { return s; }
@@ -51,6 +51,7 @@ public:
     int package_copy_location_=0, package_focus_=0, page_game_=0, queued_mode=-1;
     std::string package_message_;
     bool package_preview_open_=false;
+    int package_preview_scroll_=0;
     int package_preview_focus_=0, package_preview_mode_=0, package_preview_unknown_=0;
     std::vector<int> package_preview_indices_;
     std::uint64_t package_preview_bytes_=0;
@@ -101,6 +102,19 @@ int main() {
     m.package_preview_open_=true; m.package_preview_indices_={1,2}; m.package_preview_bytes_=200;
     ui::Painter::text.clear(); m.draw_packages(draw,0);
     assert(ui::Painter::text.front()=="Review installation");
+    bool detail=false;
+    for(const auto &line:ui::Painter::text) if(line.find("DLC: Pack")!=std::string::npos) detail=true;
+    assert(detail);
+    m.package_preview_indices_={1}; ui::Painter::text.clear(); m.draw_packages(draw,0);
+    bool singular=false;
+    for(const auto &line:ui::Painter::text) if(line.find("1 package - ")!=std::string::npos) singular=true;
+    assert(singular);
+    m.package_preview_indices_={1,2,3,4,1,2,3};
+    m.update_packages({Direction::right,false,false},feedback);
+    assert(m.package_preview_scroll_==2);
+    ui::Painter::text.clear(); m.draw_packages(draw,0);
+    m.update_packages({Direction::left,false,false},feedback);
+    assert(m.package_preview_scroll_==0);
     m.queued_mode=-1; m.update_packages({Direction::none,true,false},feedback);
     assert(!m.package_preview_open_ && m.queued_mode==-1); // default Cancel
     m.package_preview_open_=true; m.package_preview_mode_=1;
@@ -120,5 +134,5 @@ int main() {
     m.update_packages({Direction::none,false,true},feedback); assert(!m.packages_open_);
     m.games_.resize(1); m.open_packages(m.games_[0]); m.draw_packages(draw,0);
     assert(m.visible_package_rows().empty());
-    puts("17 production menu interaction checks passed");
+    puts("21 production menu interaction checks passed");
 }
