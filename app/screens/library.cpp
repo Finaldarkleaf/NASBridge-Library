@@ -2393,7 +2393,7 @@ class Library final : public app::Concept
             const bool xd = package_dlc(x.source.category), yd = package_dlc(y.source.category);
             if (xd != yd) return !xd;
             if (!xd && x.version != y.version) return package_version_less(y.version, x.version);
-            return x.title != y.title ? x.title < y.title : a < b;
+            return x.title != y.title ? package_title_less(x.title, y.title) : a < b;
         });
         package_copies_.clear();
         std::vector<std::string> unique;

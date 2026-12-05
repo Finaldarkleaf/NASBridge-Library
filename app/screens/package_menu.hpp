@@ -2,6 +2,31 @@
 #pragma once
 #include "package_catalog.hpp"
 namespace hui::concepts {
+// Compare digit runs numerically without integer conversion or overflow.
+inline bool package_title_less(const std::string &a, const std::string &b) {
+    std::size_t i=0, j=0;
+    while (i<a.size() && j<b.size()) {
+        const unsigned char ac=static_cast<unsigned char>(a[i]), bc=static_cast<unsigned char>(b[j]);
+        if (std::isdigit(ac) && std::isdigit(bc)) {
+            std::size_t ae=i, be=j;
+            while(ae<a.size() && std::isdigit(static_cast<unsigned char>(a[ae]))) ++ae;
+            while(be<b.size() && std::isdigit(static_cast<unsigned char>(b[be]))) ++be;
+            std::size_t az=i, bz=j;
+            while(az<ae && a[az]=='0') ++az;
+            while(bz<be && b[bz]=='0') ++bz;
+            if(ae-az != be-bz) return ae-az < be-bz;
+            const int cmp=a.compare(az,ae-az,b,bz,be-bz);
+            if(cmp!=0) return cmp<0;
+            i=ae; j=be;
+        } else {
+            const int al=std::tolower(ac), bl=std::tolower(bc);
+            if(al!=bl) return al<bl;
+            ++i; ++j;
+        }
+    }
+    if(i!=a.size() || j!=b.size()) return i==a.size();
+    return a<b; // deterministic ordering for case/leading-zero ties
+}
 // Metadata-equivalent copies, not a byte-for-byte integrity assertion.
 template <typename Package> bool package_same_copy(const Package &a, const Package &b) {
     return package_addition(a.category) && a.category == b.category &&

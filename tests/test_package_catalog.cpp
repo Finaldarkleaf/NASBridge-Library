@@ -159,5 +159,16 @@ int main()
     check(package_unique_indices(batch, {2,4}).size() == 2, "different update versions remain available");
     batch[5].size_known = false;
     check(package_unique_indices(batch, {1,5}).size() == 2, "unknown-sized copy stays independent in batches");
+    check(package_title_less("DLC 2", "DLC 10"), "natural sorting puts 2 before 10");
+    check(!package_title_less("DLC 10", "DLC 2"), "natural sorting is asymmetric");
+    check(package_title_less("Pack 2 Part 3", "Pack 2 Part 12"), "multiple number runs sort naturally");
+    check(package_title_less("DLC 99999999999999999999", "DLC 100000000000000000000"), "large numbers never overflow");
+    check(!package_title_less("DLC 1", "DLC 1"), "equal titles are not less");
+    std::vector<std::string> titles={"DLC 10","DLC 2","DLC 1","DLC 11","DLC 3"};
+    std::sort(titles.begin(), titles.end(), package_title_less);
+    check(titles==std::vector<std::string>({"DLC 1","DLC 2","DLC 3","DLC 10","DLC 11"}), "complete natural order");
+    std::vector<std::string> ties={"dlc 1","DLC 01","DLC 1","DLC 001","DLC 0","DLC 00","DLC"};
+    for(const auto &a:ties) for(const auto &b:ties) for(const auto &c:ties)
+        check(!(package_title_less(a,b) && package_title_less(b,c)) || package_title_less(a,c), "case and zero ties remain transitive");
     std::cout << checks << " package catalogue checks passed\n";
 }
