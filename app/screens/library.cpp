@@ -2234,7 +2234,7 @@ class Library final : public app::Concept
         else if (game.from_nas && queue_.finished_entry == game.source.entry)
         {
             label = queue_.finished_install ? "Sent to" : "Copied to";
-            heading = destination_name(queue_.finished_destination);
+            heading = queue_.finished_install ? "PS5-managed storage" : destination_name(queue_.finished_destination);
             text = queue_.finished_install
                        ? "The PS5 is finishing the install: the game shows on the home screen when it's done"
                        : "Install it from this package or use a payload to mount it";

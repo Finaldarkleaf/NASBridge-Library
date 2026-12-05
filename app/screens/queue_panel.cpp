@@ -664,7 +664,7 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
         {
             parts.push_back({gb(item.size)});
         }
-        parts.push_back({destination_name(item.destination), 3});
+        parts.push_back({item.package ? "PS5-managed storage" : destination_name(item.destination), 3});
         paint.body(fit_parts(paint, parts, 19.0f, tw), tx, cy + 24.0f, 19,
                    kWhite.with_alpha(0.6f));
         if (progressed && item.size > 0)
