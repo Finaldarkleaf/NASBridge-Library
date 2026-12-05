@@ -1602,7 +1602,8 @@ class Library final : public app::Concept
     // The button that opens the list: what is chosen now.
     std::string destination_label() const
     {
-        return "Destination: " + destination_name(destination_);
+        return std::string(page_game_ >= 0 && static_cast<std::size_t>(page_game_) < games_.size() &&
+            is_package(games_[static_cast<std::size_t>(page_game_)]) ? "Download destination: " : "Destination: ") + destination_name(destination_);
     }
 
     // Opens the list of places a copy can go, on the current one. Internal
@@ -2298,6 +2299,12 @@ class Library final : public app::Concept
                 break;
             }
             text = free_text;
+            if (is_package(game))
+            {
+                heading = "PS5-managed storage";
+                text = "Install location follows your PS5 settings";
+                text_ink = theme.text_muted;
+            }
         }
         // A refusal's reason replaces the line for a few seconds.
         if (notice_age_ < kNoticeSeconds && !notice_.empty())
