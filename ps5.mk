@@ -517,3 +517,13 @@ run-smb-folder-policy: build/host/test_smb_folder_policy
 # Compile the actual menu methods with a host UI/input adapter.
 run-package-menu:
 	python3 tests/run_package_menu.py
+
+# Pure library display and preflight checks, without a console or NAS.
+HOST_TEST_CXX ?= clang++-18
+.PHONY: run-library-view
+build/host/test_library_view: tests/test_library_view.cpp app/screens/library_view.hpp
+	@mkdir -p $(@D)
+	$(HOST_TEST_CXX) -std=c++20 -Wall -Wextra -Werror -o $@ $<
+run-library-view: build/host/test_library_view
+	$<
+test-run: run-library-view

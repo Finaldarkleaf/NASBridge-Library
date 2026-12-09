@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased source preview
+
+- Added independent PS4/PS5 and Installed cover badges.
+- Added PS4/PS5 filters, title/title-ID search, and size sorting.
+- Queue ETA stays hidden when any queued size is unknown.
+- Compare exact bytes in the existing storage preflight and keep concrete
+  warnings visible for packages. The PS5 still picks the install location.
+- Reuse cached covers by NAS entry when refreshing large libraries.
+- Added a local catalog-version check and refresh tool. No auto-publication.
+- NASBridge Plus stays in the Games tab.
+
 # NASBridge Plus 0.8.5
 
 This release combines the improvements developed since public version 0.8.1.

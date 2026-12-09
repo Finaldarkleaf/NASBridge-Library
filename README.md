@@ -4,7 +4,7 @@ Browse your NAS game library on PS5, install packages, and manage updates and DL
 
 NASBridge Plus is a modified fork based on [PSBrew’s NASBridge 0.8.0-beta.20](https://github.com/PSBrew/nasbridge), building on the work of the [original NASBridge contributors](https://github.com/J7mbo/nasbridge-ps5). Original credits and licenses are preserved.
 
-**Current release: 0.8.5 · Games tab**
+**Current release: 0.8.7 · Games tab**
 
 Launching from Games, package grouping, installation, installed-DLC detection, duplicate handling, natural sorting, installation review, and the SMB folder-transfer fix have been confirmed working on the tester’s PS5. This does not imply testing on every firmware or NAS configuration.
 
@@ -26,6 +26,21 @@ Launching from Games, package grouping, installation, installed-DLC detection, d
 - **Queue management:** reorder, pause and resume supported transfers.
 - **External destinations:** copy supported games to connected external drives.
 - **Read-only NAS access:** installing or deleting through the app does not modify the files on your NAS.
+
+## Library controls in this source preview
+
+- **L2 / R2:** switch between All, Not installed, Installed, PS4 and PS5.
+- **Square:** search by title or title ID. Submit an empty search to clear it.
+- **R1:** cycle Title order, Largest first and Smallest first. Unknown sizes stay at the end of size sorts.
+- Platform (PS4 or PS5) and Installed are independent badges. An unrecognized or missing title ID leaves the platform badge blank.
+
+The source preview has not been published as a release. It does not change the
+PS5's install destination. The storage check is still an estimate because the
+download size can differ from the final installed size.
+
+For release maintenance, `python3 tools/check_catalog.py` checks that the
+catalog matches `VERSION`. Add `--write` when preparing a stable release to
+refresh the catalog locally. This does not upload or publish anything.
 
 ## Screenshots
 
@@ -62,7 +77,7 @@ The upstream README reports firmware 13.60 testing. Plus features have been test
 ## Install
 
 1. Install and run a compatible version of [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus/releases).
-2. Download **`NASBridge-Plus-0.8.5.elf`** from [Releases](https://github.com/Finaldarkleaf/NASBridge-Plus/releases).
+2. Download **`NASBridge-Plus-0.8.7.elf`** from [Releases](https://github.com/Finaldarkleaf/NASBridge-Plus/releases).
 3. Send the ELF to your PS5’s loader on port **9021**, using a payload sender such as [ps5upload](https://github.com/phantomptr/ps5upload).
 4. Wait for the installation notification and the normal ShadowMountPlus scan.
 5. Open **NASBridge Plus** from the PS5’s **Games tab**.
@@ -70,7 +85,7 @@ The upstream README reports firmware 13.60 testing. Plus features have been test
 From a Mac or Linux terminal, a compatible `nc` command can also send the ELF:
 
 ```sh
-nc -w 5 192.168.1.123 9021 < NASBridge-Plus-0.8.5.elf
+nc -w 5 192.168.1.123 9021 < NASBridge-Plus-0.8.7.elf
 ```
 
 Replace `192.168.1.123` with your PS5’s IP address.
