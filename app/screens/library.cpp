@@ -29,6 +29,7 @@
 #include "concepts/settings_page.hpp"
 #include "concepts/keep_awake.hpp"
 #include "concepts/library_cache.hpp"
+#include "concepts/library_view.hpp"
 #include "concepts/nas_library.hpp"
 #include "concepts/nas_probe.hpp"
 #include "concepts/package_catalog.hpp"
@@ -55,6 +56,7 @@
 #include <cstring>
 #include <string>
 #include <set>
+#include <unordered_map>
 #include <vector>
 
 namespace hui::concepts
@@ -139,7 +141,7 @@ std::string copy_progress(const QueueEntry &item, double rate)
     const double total = static_cast<double>(item.size) / 1e9;
     std::snprintf(text, sizeof(text), "%.1f of %.1f GB", done, total);
     std::string line = text;
-    if (rate > 1.0)
+    if (rate > 1.0 && item.size > item.done)
     {
         std::snprintf(text, sizeof(text), "  \u00b7  %.0f MB/s", rate / 1e6);
         line += text;
@@ -205,6 +207,8 @@ enum Filter
     kAll,
     kNotInstalled,
     kInstalled,
+    kPs4,
+    kPs5,
     kFilters,
 };
 
@@ -212,7 +216,16 @@ enum Filter
 // (it counts as installed already).
 bool passes(Filter filter, const Game &game, bool arriving)
 {
-    return filter == kAll || (filter == kInstalled) == (game.on_ps5 || arriving);
+    switch (filter)
+    {
+    case kAll: return true;
+    case kInstalled: return game.on_ps5 || arriving;
+    case kNotInstalled: return !game.on_ps5 && !arriving;
+    case kPs4: return game_platform(game.title_id) == Platform::ps4;
+    case kPs5: return game_platform(game.title_id) == Platform::ps5;
+    case kFilters: return false;
+    }
+    return false;
 }
 
 // Where the games come from, and how far reading them has got.
@@ -238,11 +251,14 @@ Game demo_game(const demo::Item &item, int index)
     game.blurb = item.blurb;
     game.format = index % 3 == 1 ? "Game folder" : "exFAT image";
     char text[16];
-    std::snprintf(text, sizeof(text), "PPSA%05d", 1000 + (index * 1373) % 8000);
-    game.title_id = text;
+    std::snprintf(text, sizeof(text), "%s%05d", index % 3 == 0 ? "CUSA" : "PPSA",
+                  1000 + (index * 1373) % 8000);
+    if (index % 5 != 2) game.title_id = text;
     std::snprintf(text, sizeof(text), "01.00%d.000", index % 7);
     game.version = text;
     game.size_gb = kSizes[static_cast<std::size_t>(index) % std::size(kSizes)];
+    game.source.size = static_cast<std::uint64_t>(game.size_gb * 1e9);
+    game.source.size_known = true;
     game.on_ps5 = index == 1 || index == 4 || index == 9 || index == 15;
     game.cover = item.cover;
     game.uv = gfx::kCanvasUv;
@@ -267,6 +283,27 @@ class Library final : public app::Concept
         grid_.style.card.badge_corner = ui::CardCorner::top_right;
         grid_.style.card.glow = true;
         grid_.set_bounds(kGrid);
+        // This grid uses square covers with square UVs. Keep the kit's card
+        // chrome and its right-hand status badge; add the platform to the art.
+        grid_.art = [this](ui::Canvas &canvas, const Rect &art, float radius,
+                          const ui::CardItem &card, float)
+        {
+            if (card.texture != 0)
+                canvas.list.image(card.texture, art, card.uv, kWhite, radius);
+            else
+                canvas.list.gradient_rect(art, radius, card.top, card.bottom);
+            const Platform platform = game_platform(games_[static_cast<std::size_t>(card.tag)].title_id);
+            if (platform == Platform::unknown) return;
+            ui::Painter paint(canvas.list, canvas.fonts, grid_.style.theme, canvas.glass);
+            const char *label = platform_badge(platform);
+            constexpr float size = 16.0f;
+            const float edge = std::max(10.0f, radius * 0.45f);
+            const Rect pill{art.x + edge, art.y + edge, paint.label_width(label, size) + 22.4f, 30.0f};
+            const Color fill = Color::rgb(platform == Platform::ps5 ? 0x1554bd : 0x343842);
+            canvas.list.rounded_rect(pill, 8.0f, fill);
+            paint.label(label, pill.cx(), pill.cy() + size * 0.35f, size, kWhite,
+                        gfx::Align::center);
+        };
 
         tabs_.style.theme = acrylic();
         tabs_.style.kind = ui::TabKind::pill;
@@ -275,7 +312,18 @@ class Library final : public app::Concept
         tabs_.style.badge_size = 16.0f;
         tabs_.style.height = 52.0f;
         tabs_.style.focus_ring = false; // the covers hold the focus; L2 / R2 turn the tabs
-        tabs_.set_tabs({{"All", 0}, {"Not installed", 0}, {"Installed", 0}});
+        tabs_.set_tabs({{"All", 0}, {"Not installed", 0}, {"Installed", 0}, {"PS4", 0}, {"PS5", 0}});
+        search_.style.theme = acrylic();
+        search_.style.allow_empty = true;
+        search_.style.auto_capital = false;
+        search_.style.buttons = false;
+        search_.style.max_length = 80;
+        search_.set_title("Search library");
+        search_.field.set_placeholder("Title or title ID");
+        search_.field.set_helper("Leave empty to clear the search");
+        search_.keyboard.style.bindings = ui::KeyboardBindings::standard();
+        search_.keyboard.style.bindings.done = Action::menu;
+        search_.keyboard.set_layouts({ui::KeyboardLayout::letters(), ui::KeyboardLayout::symbols()});
 
         // Where copies go: Internal storage, or a drive plugged into the PS5,
         // as a list that opens from the "Destination" button. Every launch starts
@@ -457,6 +505,7 @@ class Library final : public app::Concept
 
         grid_.update(dt);
         tabs_.update(dt);
+        search_.update(dt);
         connection_.update(dt);
         settings_screen_.update(dt);
         // The waves keep the app's own blue on every tab, whatever is focused.
@@ -539,6 +588,11 @@ class Library final : public app::Concept
         {
             ui::Canvas canvas{list, context_.fonts, frame.glass_texture, clock_};
             confirm_.draw(canvas);
+        }
+        if (search_.visible())
+        {
+            ui::Canvas canvas{list, context_.fonts, frame.glass_texture, clock_};
+            search_.draw(canvas);
         }
         if (s > 0.001f)
             settings_screen_.draw(list, frame.glass_texture, clock_, s);
@@ -682,6 +736,7 @@ class Library final : public app::Concept
         release_covers();
         release_key_art();
         games_.clear();
+        shown_.clear();
         failure_ = {};
         ready_ = false;
         offline_ = false;
@@ -766,6 +821,7 @@ class Library final : public app::Concept
     void take_nas_events()
     {
         int uploads = 0;
+        bool size_order_changed = false;
         LibraryEvent event;
         while (uploads < kUploadsPerFrame && nas_.take(&event))
         {
@@ -812,7 +868,8 @@ class Library final : public app::Concept
                     game.source.size = event.bytes;
                     game.source.size_known = true;
                     game.size_gb = static_cast<double>(event.bytes) / 1e9;
-                    update_card(index);
+                    if (sort_ != 0) size_order_changed = true;
+                    else update_card(index);
                 }
                 break;
             }
@@ -829,6 +886,7 @@ class Library final : public app::Concept
                 break;
             }
         }
+        if (size_order_changed) show(filter_);
     }
 
     // The checked list replaces the shown one. Covers already on screen stay
@@ -838,15 +896,21 @@ class Library final : public app::Concept
     {
         const std::string focused =
             shown_.empty() ? std::string() : games_[static_cast<std::size_t>(focused_game())].source.entry;
+        // Reuse existing covers by entry without scanning the old list for
+        // each refreshed game. String views stay valid until games_ moves.
+        std::unordered_map<std::string_view, std::size_t> previous;
+        previous.reserve(games_.size());
+        for (std::size_t i = 0; i < games_.size(); ++i)
+            if (games_[i].from_nas) previous.emplace(games_[i].source.entry, i);
         std::vector<Game> next;
         next.reserve(found.size());
         for (const NasGame &g : found)
         {
             Game game = nas_game(g);
-            const int old = index_of(g.entry);
-            if (old >= 0)
+            const auto old = previous.find(g.entry);
+            if (old != previous.end())
             {
-                Game &before = games_[static_cast<std::size_t>(old)];
+                Game &before = games_[old->second];
                 game.cover = before.cover;
                 game.owns_cover = before.owns_cover;
                 game.uv = before.uv;
@@ -866,6 +930,7 @@ class Library final : public app::Concept
         const bool art_matches = key_art_for_ == page_game_;
         packages_open_ = false; // discard selections when the catalogue is replaced
         dlc_status_.watch({});
+        shown_.clear(); // indices belonged to the old list; restore focus by entry below
         games_ = std::move(next);
         std::vector<NasGame> package_sources;
         for (const Game &game : games_) package_sources.push_back(game.source);
@@ -1019,17 +1084,25 @@ class Library final : public app::Concept
                queue_.waiting(game.source.entry) != nullptr;
     }
 
+    bool matches_search(const Game &game) const
+    {
+        return contains_ascii_casefolded(game.title, search_query_) ||
+               contains_ascii_casefolded(game.title_id, search_query_);
+    }
+
     // Counts per tab, and the grid for the current one.
     void refresh_grid()
     {
         int counts[kFilters] = {};
         for (const Game &game : games_)
-            if (game.parent_entry.empty())
+        {
+            if (!game.parent_entry.empty() || !matches_search(game)) continue;
+            const bool pending = arriving(game);
             for (int f = 0; f < kFilters; ++f)
-                counts[f] += passes(static_cast<Filter>(f), game, arriving(game)) ? 1 : 0;
+                counts[f] += passes(static_cast<Filter>(f), game, pending) ? 1 : 0;
+        }
         for (int f = 0; f < kFilters; ++f)
             tabs_.tab(f).badge = counts[f];
-        shown_.clear();
         show(filter_);
     }
 
@@ -1040,18 +1113,31 @@ class Library final : public app::Concept
         const int keep = shown_.empty() ? -1 : focused_game();
         filter_ = filter;
         shown_.clear();
-        std::vector<ui::CardItem> items;
-        int focus = 0;
         for (int i = 0; i < static_cast<int>(games_.size()); ++i)
         {
-            if (!games_[static_cast<std::size_t>(i)].parent_entry.empty()) continue;
-            if (!passes(filter, games_[static_cast<std::size_t>(i)],
-                        arriving(games_[static_cast<std::size_t>(i)])))
-                continue;
-            if (i == keep)
-                focus = static_cast<int>(shown_.size());
-            shown_.push_back(i);
-            items.push_back(card_for(i));
+            const Game &game = games_[static_cast<std::size_t>(i)];
+            if (game.parent_entry.empty() && matches_search(game) && passes(filter, game, arriving(game)))
+                shown_.push_back(i);
+        }
+        if (sort_ != 0)
+        {
+            // Incoming records are in natural title order. Preserve it on ties.
+            std::stable_sort(shown_.begin(), shown_.end(), [&](int a, int b)
+            {
+                const auto &x = games_[static_cast<std::size_t>(a)].source;
+                const auto &y = games_[static_cast<std::size_t>(b)].source;
+                if (x.size_known != y.size_known) return x.size_known;
+                if (!x.size_known) return false;
+                return sort_ == 1 ? x.size > y.size : x.size < y.size;
+            });
+        }
+        std::vector<ui::CardItem> items;
+        items.reserve(shown_.size());
+        int focus = 0;
+        for (int index : shown_)
+        {
+            if (index == keep) focus = static_cast<int>(items.size());
+            items.push_back(card_for(index));
         }
         grid_.set_items(std::move(items));
         grid_.set_focus(focus, true);
@@ -1064,7 +1150,7 @@ class Library final : public app::Concept
         card.title = game.title;
         card.subtitle =
             game.size_gb > 0.0 ? game.format + "  ·  " + gigabytes(game.size_gb) : game.format;
-        card.badge = game.on_ps5 ? "ON PS5" : "";
+        card.badge = game.on_ps5 ? "INSTALLED" : "";
         card.texture = game.cover;
         card.uv = game.uv;
         card.top = game.mid;
@@ -1076,6 +1162,30 @@ class Library final : public app::Concept
 
     void update_library_input(const InputFrame &input, app::Feedback &feedback)
     {
+        if (search_.is_open())
+        {
+            if (search_.handle(input, feedback) == ui::Event::activated)
+            {
+                search_query_ = search_.text();
+                const auto start = search_query_.find_first_not_of(" \t");
+                const auto end = search_query_.find_last_not_of(" \t");
+                search_query_ = start == std::string::npos ? "" : search_query_.substr(start, end - start + 1);
+                refresh_grid();
+            }
+            return;
+        }
+        if (input.is_pressed(Action::west))
+        {
+            search_.open(feedback, search_query_);
+            return;
+        }
+        if (input.is_pressed(Action::page_next))
+        {
+            sort_ = (sort_ + 1) % 3;
+            show(filter_);
+            feedback.play(audio::Cue::select);
+            return;
+        }
         if (input.is_pressed(Action::north))
         {
             queue_panel_.open(feedback);
@@ -1131,8 +1241,10 @@ class Library final : public app::Concept
         auto slot = std::find(shown_.begin(), shown_.end(), index);
         if (slot == shown_.end())
         {
+            search_query_.clear();
             tabs_.set_active(kAll, true);
-            show(kAll);
+            filter_ = kAll;
+            refresh_grid();
             slot = std::find(shown_.begin(), shown_.end(), index);
             if (slot == shown_.end())
                 return;
@@ -1746,12 +1858,11 @@ class Library final : public app::Concept
         {
             return CopyCheck::space_unknown;
         }
-        if (game.size_gb <= 0.0)
+        if (!game.source.size_known || game.source.size == 0)
             return CopyCheck::size_unknown;
         // What the queue will still write to this drive is spoken for.
         const std::uint64_t queued = queue_.queued_for(target);
-        const double room = free > queued ? static_cast<double>(free - queued) : 0.0;
-        return game.size_gb * 1e9 > room ? CopyCheck::too_big : CopyCheck::fits;
+        return game.source.size > unreserved_bytes(free, queued) ? CopyCheck::too_big : CopyCheck::fits;
     }
 
     double destination_free_gb(const std::string &target) const
@@ -1784,9 +1895,15 @@ class Library final : public app::Concept
                           shown == 1 ? "game" : "games");
         else if (filter_ == kNotInstalled)
             std::snprintf(count, sizeof(count), "%d not on this PS5 yet", shown);
-        else
+        else if (filter_ == kInstalled)
             std::snprintf(count, sizeof(count), "%d on this PS5", shown);
-        paint.body(count, kMargin, 196, 24, paint.page_text_muted());
+        else
+            std::snprintf(count, sizeof(count), "%d %s %s", shown, filter_ == kPs4 ? "PS4" : "PS5",
+                          shown == 1 ? "game" : "games");
+        const char *order = sort_ == 1 ? "Largest first" : sort_ == 2 ? "Smallest first" : "Title order";
+        std::string summary = std::string(count) + "  ·  " + order;
+        if (!search_query_.empty()) summary += "  ·  Search: " + search_query_;
+        paint.body(ui::fit_body(paint, summary, 24, 850), kMargin, 196, 24, paint.page_text_muted());
 
         // What's happening in the background, after the count: a pulsing
         // dot and the reader's latest step, or that the NAS is out of reach.
@@ -1908,10 +2025,12 @@ class Library final : public app::Concept
         // ---- hints ----
         const ui::Hint hints[] = {{ui::Button::dpad, "Move"},
                                   {ui::Button::l2, "Filter", ui::Button::r2},
+                                  {ui::Button::square, "Search"},
+                                  {ui::Button::r1, "Sort"},
                                   {ui::Button::triangle, queue_hint_.c_str()},
                                   {ui::Button::options, "Settings"},
                                   {ui::Button::cross, "Open"}};
-        ui::draw_hints(list, context_.fonts, ui::GlyphStyle::dark(), hints, 5, 1824, true);
+        ui::draw_hints(list, context_.fonts, ui::GlyphStyle::dark(), hints, std::size(hints), 1824, true);
 
         list.pop_transform();
         list.pop_opacity();
@@ -1944,6 +2063,16 @@ class Library final : public app::Concept
                 headline = "No games here yet";
                 detail = "Put game folders or game images (.exfat, .ffpfsc) in " +
                          connection_.connection().folder + " on your NAS.";
+            }
+            else if (!search_query_.empty())
+            {
+                headline = "No games match your search";
+                detail = "Press Square to change or clear the search, or L2 / R2 to switch filters.";
+            }
+            else if (filter_ == kPs4 || filter_ == kPs5)
+            {
+                headline = filter_ == kPs4 ? "No PS4 games here" : "No PS5 games here";
+                detail = "Press L2 or R2 to see the other games.";
             }
             else if (filter_ == kInstalled)
             {
@@ -2053,6 +2182,7 @@ class Library final : public app::Concept
         if (game.size_gb > 0.0)
             add(gigabytes(game.size_gb));
         add(game.format);
+        add(platform_badge(game_platform(game.title_id)));
         add(game.title_id);
         add(game.version.empty() ? "" : "v" + game.version);
         paint.body(line, kMargin, 662, 26, kWhite.with_alpha(0.78f));
@@ -2061,7 +2191,7 @@ class Library final : public app::Concept
             const Rect chip{kMargin, 700.0f, 170.0f, 44.0f};
             list.rounded_rect(chip, 22.0f, theme.success.with_alpha(0.22f));
             list.circle(chip.x + 22.0f, chip.cy(), 6.0f, theme.success);
-            paint.label("On PS5", chip.x + 40.0f, chip.cy() + 8.0f, 20, kWhite);
+            paint.label("Installed", chip.x + 40.0f, chip.cy() + 8.0f, 20, kWhite);
         }
         const float blurb_y = game.on_ps5 ? 800.0f : 730.0f;
         paint.body(ui::fit_label(paint, game.blurb, 24.0f, 1080.0f), kMargin, blurb_y, 24,
@@ -2302,8 +2432,11 @@ class Library final : public app::Concept
             if (is_package(game))
             {
                 heading = "PS5-managed storage";
-                text = "Install location follows your PS5 settings";
-                text_ink = theme.text_muted;
+                if (check == CopyCheck::fits || check == CopyCheck::space_unknown)
+                {
+                    text = "Install location follows your PS5 settings";
+                    text_ink = theme.text_muted;
+                }
             }
         }
         // A refusal's reason replaces the line for a few seconds.
@@ -2487,9 +2620,9 @@ class Library final : public app::Concept
         const Destination *internal = destination(kInternalGames);
         if (internal && internal->writable == 0)
         { package_message_ = "Internal storage is not writable."; return; }
-        const double free = destination_free_gb(kInternalGames) * 1e9;
+        const std::uint64_t free = internal ? internal->free : space_.free;
         const bool known = internal ? internal->total > 0 : space_.known;
-        if (known && static_cast<double>(total) + current.queued_for(kInternalGames) > free)
+        if (known && total > unreserved_bytes(free, current.queued_for(kInternalGames)))
         { package_message_ = "Not enough internal storage for the selected packages."; return; }
         if (!confirmed || package_preview_indices_ != pending || package_preview_bytes_ != total)
         {
@@ -2738,6 +2871,9 @@ class Library final : public app::Concept
     app::Context &context_;
     ui::GridView grid_;
     ui::TabBar tabs_;
+    ui::InputPrompt search_;
+    std::string search_query_;
+    int sort_ = 0; // 0: title (NAS order), 1: largest, 2: smallest
     Filter filter_ = kAll;
     std::vector<Game> games_;
     std::vector<int> shown_; // indices into games_, in grid order

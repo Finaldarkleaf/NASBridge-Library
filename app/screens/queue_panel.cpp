@@ -60,7 +60,7 @@ std::string gb(std::uint64_t bytes)
 // "14 min left"
 std::string time_left(std::uint64_t bytes, double rate)
 {
-    if (rate <= 1.0)
+    if (rate <= 1.0 || bytes == 0)
         return "";
     const double seconds = static_cast<double>(bytes) / rate;
     char text[40];
@@ -460,11 +460,15 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
     // ---- header: what's queued, and what the queue is doing ----
     paint.label("Queue", x, panel.y + 60.0f, 18, accent);
     std::uint64_t total = 0;
+    bool all_sizes_known = true;
     for (const QueueEntry &item : queue.entries)
-        total += item.size;
+    {
+        if (item.size == 0 || UINT64_MAX - total < item.size) all_sizes_known = false;
+        else total += item.size;
+    }
     if (count > 0)
         paint.body(std::to_string(count) + (count == 1 ? " game  ·  " : " games  ·  ") +
-                       gb(total),
+                       (all_sizes_known ? gb(total) : "Total size unknown"),
                    right, panel.y + 60.0f, 20, kWhite.with_alpha(0.6f), gfx::Align::right);
 
     std::string status;
@@ -476,6 +480,11 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
         break;
     case QueueState::running:
     {
+        if (queue.entries.empty())
+        {
+            status = "Finishing";
+            break;
+        }
         const QueueEntry &head = queue.entries.front();
         if (!queue.detail.empty())
             status = queue.detail;
@@ -486,7 +495,7 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
             std::vector<Part> parts;
             parts.push_back({head.package ? "Installing" : "Copying"});
             std::snprintf(text, sizeof(text), "%d%%",
-                          static_cast<int>(100.0 * static_cast<double>(head.done) /
+                          static_cast<int>(100.0 * static_cast<double>(std::min(head.done, head.size)) /
                                            static_cast<double>(head.size)));
             parts.push_back({text});
             if (queue.rate > 1.0)
@@ -495,8 +504,8 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
                 parts.push_back({text, 2});
             }
             // Time left for the whole queue at this speed.
-            const std::string left = time_left(total > head.done ? total - head.done : 0,
-                                               queue.rate);
+            const std::string left = all_sizes_known
+                ? time_left(total - std::min(head.done, head.size), queue.rate) : "";
             if (!left.empty())
                 parts.push_back({"all done in " + left.substr(0, left.size() - 5), 1});
             status = fit_parts(paint, parts, 21.0f, panel.w - 72.0f);
@@ -657,7 +666,8 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
                 parts.push_back({grouped(std::min(queue.files_done + 1, queue.files_total)) + "/" +
                                      grouped(queue.files_total) + " files",
                                  1});
-            if (queue.running() && queue.phase == TransferState::copying && queue.rate > 1.0)
+            if (queue.running() && queue.phase == TransferState::copying &&
+                queue.rate > 1.0 && item.done < item.size)
                 parts.push_back({time_left(item.size - item.done, queue.rate), 2});
         }
         else
