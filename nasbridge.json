@@ -4,9 +4,9 @@
     {
       "id": "nasbridge-plus",
       "name": "NASBridge Plus Installer",
-      "filename": "NASBridge-Plus-0.8.7.elf",
-      "url": "https://github.com/Finaldarkleaf/NASBridge-Plus/releases/download/v0.8.7/NASBridge-Plus-0.8.7.elf",
-      "version": "0.8.7",
+      "filename": "NASBridge-Plus-0.9.0.elf",
+      "url": "https://github.com/Finaldarkleaf/NASBridge-Plus/releases/download/v0.9.0/NASBridge-Plus-0.9.0.elf",
+      "version": "0.9.0",
       "description": "Install or update NASBridge Plus. Close the app before running. Requires ShadowMountPlus.",
       "category": "Tools",
       "source": "https://github.com/Finaldarkleaf/NASBridge-Plus"
