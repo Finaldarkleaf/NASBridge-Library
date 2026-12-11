@@ -11,6 +11,9 @@
 #include "ui/theme.hpp"
 #include "ui/widgets.hpp"
 
+#include "ui/components/overlay.hpp"
+
+#include <ctime>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -38,6 +41,7 @@ constexpr float kSampleSeconds = 0.25f; // the graphs' step
 constexpr int kSamples = 120;           // half a minute of them
 constexpr float kRowH = 108.0f;
 constexpr float kCover = 76.0f;
+constexpr int kHistoryRows = 6;
 constexpr float kNoticeSeconds = 4.0f;
 const Color kWhite = Color::rgb(0xffffff);
 const Color kClear = Color::rgb(0x000000, 0.0f);
@@ -48,6 +52,42 @@ const ui::Theme &acrylic()
         if (std::strcmp(theme.id, "acrylic") == 0)
             return theme;
     return ui::themes()[0];
+}
+
+const char *history_label(HistoryOutcome status)
+{
+    switch (status)
+    {
+    case HistoryOutcome::copied: return "Copied";
+    case HistoryOutcome::handed_off: return "Sent to PS5";
+    case HistoryOutcome::failed: return "Failed";
+    case HistoryOutcome::blocked: return "Not enough space";
+    }
+    return "";
+}
+
+std::string history_time(std::int64_t when)
+{
+    const std::time_t timestamp = static_cast<std::time_t>(when);
+    std::tm calendar{};
+    char date[32]{};
+    if (when <= 0 || !::gmtime_r(&timestamp, &calendar)) return "";
+    if (std::strftime(date, sizeof(date), "%d %b %H:%M UTC", &calendar) == 0) return "";
+    return date;
+}
+
+bool history_can_retry(const QueueStatus &queue, int index)
+{
+    if (queue.running() || queue.entries.empty() || index < 0 ||
+        index >= static_cast<int>(queue.history.size())) return false;
+    const auto &record = queue.history[static_cast<std::size_t>(index)];
+    const auto &front = queue.entries.front();
+    if (!failed_transfer(record) || record.entry != front.entry ||
+        record.destination != front.destination || record.install != front.package) return false;
+    for (int i = 0; i < index; ++i)
+        if (matches_transfer(queue.history[static_cast<std::size_t>(i)], record.entry,
+                             record.destination, record.nas, record.install)) return false;
+    return true;
 }
 
 std::string gb(std::uint64_t bytes)
@@ -191,6 +231,8 @@ QueuePanel::QueuePanel(const ui::Fonts &fonts, Transfers &transfers)
 void QueuePanel::open(app::Feedback &feedback)
 {
     open_ = true;
+    history_open_ = false;
+    history_focus_ = 0;
     lifted_ = false;
     lift_.snap(0.0f);
     focus_ = 0;
@@ -248,6 +290,46 @@ void QueuePanel::handle(const InputFrame &input, app::Feedback &feedback,
                     open_ = false;
                 }
             }
+        }
+        return;
+    }
+    if (input.is_pressed(Action::page_next) && !lifted_)
+    {
+        history_open_ = !history_open_;
+        notice_age_ = kNoticeSeconds;
+        feedback.play(audio::Cue::select);
+        return;
+    }
+    if (history_open_)
+    {
+        if (input.is_pressed(Action::back))
+        {
+            history_open_ = false;
+            notice_age_ = kNoticeSeconds;
+            feedback.play(audio::Cue::back);
+        }
+        else if (input.nav == Direction::up || input.nav == Direction::down)
+        {
+            const int delta = input.nav == Direction::down ? 1 : -1;
+            const int end = std::max(0, static_cast<int>(queue_.history.size()) - 1);
+            const int next = std::clamp(history_focus_ + delta, 0, end);
+            if (next != history_focus_) feedback.play(audio::Cue::focus);
+            history_focus_ = next;
+            notice_age_ = kNoticeSeconds;
+        }
+        else if (input.is_pressed(Action::confirm) && history_can_retry(queue_, history_focus_))
+        {
+            const auto &item = queue_.history[static_cast<std::size_t>(history_focus_)];
+            if (transfers_.resume(connection, &why, &item))
+            {
+                history_open_ = false;
+                focus_ = 0;
+                scroll_.position.snap(0.0f);
+                notice_age_ = kNoticeSeconds;
+                feedback.play(audio::Cue::select);
+            }
+            else
+                refuse(feedback, why);
         }
         return;
     }
@@ -371,6 +453,8 @@ void QueuePanel::handle(const InputFrame &input, app::Feedback &feedback,
 void QueuePanel::update(float dt, const QueueStatus &queue)
 {
     queue_ = queue;
+    history_focus_ = std::clamp(history_focus_, 0,
+                                std::max(0, static_cast<int>(queue.history.size()) - 1));
     age_ += dt;
     notice_age_ += dt;
     shown_.target = open_ ? 1.0f : 0.0f;
@@ -456,6 +540,70 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
     const float x = panel.x + 36.0f;
     const float right = panel.x + panel.w - 36.0f;
     const int count = static_cast<int>(queue.entries.size());
+
+    if (history_open_)
+    {
+        paint.label("Transfer History", x, panel.y + 60.0f, 26, accent);
+        paint.body("Recent attempts saved on this PS5", x, panel.y + 101.0f, 20,
+                   kWhite.with_alpha(0.65f));
+        const int records = static_cast<int>(queue.history.size());
+        if (records == 0)
+        {
+            paint.label("No transfers recorded yet", x, panel.y + 210.0f, 25, kWhite);
+            paint.body("New attempts will appear here.", x, panel.y + 247.0f, 20,
+                       kWhite.with_alpha(0.65f));
+        }
+        else
+        {
+            const int focus = std::clamp(history_focus_, 0, records - 1);
+            const int first = focus / kHistoryRows * kHistoryRows;
+            const int last = std::min(records, first + kHistoryRows);
+            const std::string range = std::to_string(first + 1) + "–" +
+                                      std::to_string(last) + " of " + std::to_string(records);
+            paint.body(range, right, panel.y + 101.0f, 20, kWhite.with_alpha(0.65f),
+                       gfx::Align::right);
+            for (int i = first; i < last; ++i)
+            {
+                const auto &item = queue.history[static_cast<std::size_t>(i)];
+                const float y = panel.y + 140.0f + 96.0f * static_cast<float>(i - first);
+                if (i == focus)
+                    list.bordered_rect({x - 10.0f, y, right - x + 20.0f, 86.0f}, 13.0f,
+                                       accent.with_alpha(0.12f), 1.3f, accent.with_alpha(0.65f));
+                paint.label(ui::fit_label(paint, item.title, 23, right - x - 25), x + 4.0f,
+                            y + 34.0f, 23, kWhite);
+                paint.body(history_label(item.outcome), x + 4.0f, y + 65.0f, 19,
+                           failed_transfer(item) ? theme.warning : theme.success);
+                paint.body(history_time(item.when), right - 4.0f, y + 65.0f, 18,
+                           kWhite.with_alpha(0.64f), gfx::Align::right);
+            }
+            const auto &item = queue.history[static_cast<std::size_t>(focus)];
+            std::string detail = item.reason;
+            if (detail.empty())
+                detail = item.outcome == HistoryOutcome::handed_off
+                             ? "The PS5 took over the install. Completion was not verified here."
+                             : item.outcome == HistoryOutcome::copied
+                                   ? "Copied to " + destination_name(item.destination)
+                                   : "No additional details were reported.";
+            if (notice_age_ < kNoticeSeconds && !notice_.empty()) detail = notice_;
+            float y = panel.y + 759.0f;
+            for (const auto &line : ui::wrap_body(paint, detail, 20, right - x, 4))
+            {
+                paint.body(line, x, y, 20, kWhite.with_alpha(0.77f));
+                y += 25.0f;
+            }
+        }
+        ui::HintLayout layout;
+        layout.size = 32.0f;
+        layout.text_size = 20.0f;
+        layout.cy = panel.y + panel.h - 44.0f;
+        layout.item_gap = 28.0f;
+        const ui::Hint hints[] = {{ui::Button::r1, "Queue"}, {ui::Button::circle, "Back"},
+                                  {ui::Button::cross, "Retry stopped queue"}};
+        ui::draw_hints(list, fonts_, ui::GlyphStyle::dark(), hints,
+                       history_can_retry(queue, history_focus_) ? 3 : 2, right, true, layout);
+        list.pop_opacity();
+        return;
+    }
 
     // ---- header: what's queued, and what the queue is doing ----
     paint.label("Queue", x, panel.y + 60.0f, 18, accent);
@@ -729,8 +877,9 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
     const ui::Hint hints[] = {{ui::Button::cross, lifted_ ? "Put down" : "Move"},
                               {ui::Button::square, queue.running() ? "Pause" : "Resume"},
                               {ui::Button::triangle, "Remove"},
-                              {ui::Button::circle, "Close"}};
-    ui::draw_hints(list, fonts_, ui::GlyphStyle::dark(), hints, 4, right, true, layout);
+                              {ui::Button::circle, "Close"},
+                              {ui::Button::r1, "History"}};
+    ui::draw_hints(list, fonts_, ui::GlyphStyle::dark(), hints, lifted_ ? 4 : 5, right, true, layout);
     list.pop_opacity();
 
     if (confirm_.visible())

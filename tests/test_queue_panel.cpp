@@ -246,13 +246,44 @@ int main(int argc, char **argv)
     rig.send(press(Action::back));
     check(!panel.is_open(), "Circle closes");
 
-    // Let B finish, so nothing is left behind.
+    // Force B to stop in preflight, then use the real History controller
+    // path to retry the existing queue item without enqueuing a duplicate.
     std::ofstream(control) << "{}";
-    transfers.resume(connection, &why);
+    transfers.set_space_check([](const std::string &, std::uint64_t *free)
+                              { *free = 0; return true; });
+    check(transfers.resume(connection, &why), "resumes for a preflight attempt", why);
+    for (int i = 0; i < 100 && transfers.queue().running(); ++i) sleep_ms(20);
+    const auto stopped = transfers.queue();
+    check(stopped.state == QueueState::blocked && stopped.history.size() == 1 &&
+              stopped.history[0].outcome == HistoryOutcome::blocked &&
+              stopped.history[0].reason.find("Not enough space") != std::string::npos,
+          "history records the blocked attempt and reason");
+    if (!stopped.history.empty())
+    {
+        auto wrong = stopped.history.front();
+        wrong.nas = "another-share";
+        check(!transfers.resume(connection, &why, &wrong) && !transfers.queue().running(),
+              "history cannot retry an item from another share");
+    }
+    transfers.set_space_check([](const std::string &, std::uint64_t *free)
+                              { *free = 1ull << 40; return true; });
+    panel.open(feedback);
+    rig.idle(100);
+    rig.send(press(Action::page_next)); // Queue -> History
+    rig.send(press(Action::confirm));   // Retry B
     for (int i = 0; i < 300 && transfers.queue().state != QueueState::idle; ++i)
         sleep_ms(20);
-    check(transfers.queue().state == QueueState::idle && there(dest + "/B/big.bin"),
-          "the rest of the queue finishes");
+    const auto completed = transfers.queue();
+    check(completed.state == QueueState::idle && there(dest + "/B/big.bin"),
+          "History retries the stopped item");
+    check(completed.history.size() == 2 && completed.history[0].outcome == HistoryOutcome::copied &&
+              completed.history[1].outcome == HistoryOutcome::blocked,
+          "success and earlier failure are recorded exactly once");
+    Transfers reopened;
+    reopened.load();
+    check(reopened.queue().history.size() == 2 &&
+              reopened.queue().history.front().outcome == HistoryOutcome::copied,
+          "history survives reopening the app");
 
     kill(server, SIGTERM);
     waitpid(server, nullptr, 0);

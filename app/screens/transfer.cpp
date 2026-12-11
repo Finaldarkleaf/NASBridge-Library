@@ -579,6 +579,11 @@ std::string queue_file()
     return (g_root.empty() ? data_root() : g_root) + "/queue.txt";
 }
 
+std::string history_file()
+{
+    return (g_root.empty() ? data_root() : g_root) + "/transfer-history.txt";
+}
+
 std::string unfinished_file()
 {
     return (g_root.empty() ? data_root() : g_root) + "/deleting.txt";
@@ -608,6 +613,7 @@ struct Transfers::Shared
 {
     mutable std::mutex lock;
     std::vector<Item> queue;
+    TransferHistory history;
     QueueState state = QueueState::idle;
     std::string message;
     TransferState phase = TransferState::idle;
@@ -686,6 +692,17 @@ struct Transfers::Shared
             ::unlink(queue_file().c_str());
         else
             save::write_atomic(queue_file(), queue_to_text(items));
+    }
+
+    // Called while holding lock. History never changes the live queue.
+    void remember(const Item &item, HistoryOutcome outcome, const std::string &reason = {})
+    {
+        record_transfer(history, {outcome, static_cast<std::int64_t>(::time(nullptr)),
+                                  item.plan.package, item.plan.entry, item.plan.title,
+                                  item.plan.destination, item.plan.nas,
+                                  history_reason(reason, connection.username, connection.password)});
+        const auto text = history_to_text(history);
+        if (!text.empty()) save::write_atomic(history_file(), text);
     }
 
     void set_phase(TransferState now, const std::string &text = std::string())
@@ -2524,6 +2541,10 @@ void stop_queue(const SharedPtr &shared, QueueState state, const std::string &me
     std::lock_guard<std::mutex> hold(shared->lock);
     shared->state = shared->queue.empty() ? QueueState::idle : state;
     shared->message = shared->queue.empty() ? std::string() : message;
+    if (!shared->queue.empty() && (state == QueueState::failed || state == QueueState::blocked))
+        shared->remember(shared->queue.front(),
+                         state == QueueState::failed ? HistoryOutcome::failed : HistoryOutcome::blocked,
+                         message);
     shared->drive_wait.clear();
     shared->phase = TransferState::idle;
     shared->detail.clear();
@@ -2722,6 +2743,7 @@ void run_queue(const SharedPtr &shared)
                     shared->finished_entry = head.plan.entry;
                     shared->finished_destination = head.plan.destination;
                     shared->finished_install = true;
+                    shared->remember(head, HistoryOutcome::handed_off);
                     shared->phase = TransferState::idle;
                     shared->save();
                 }
@@ -2748,6 +2770,7 @@ void run_queue(const SharedPtr &shared)
                 shared->finished_entry = head.plan.entry;
                 shared->finished_destination = head.plan.destination;
                 shared->finished_install = false;
+                shared->remember(head, HistoryOutcome::copied);
                 if (copier.held_back())
                     shared->waiting_for_close.push_back(
                         {head.plan.entry, head.plan.destination});
@@ -2762,7 +2785,7 @@ void run_queue(const SharedPtr &shared)
             if (!why.empty())
                 after = ". " + why;
             else if (copier.held_back())
-                after = ". Close NASBridge Plus to add the game to your home screen.";
+                after = ". Close NASBridge Library to add the game to your home screen.";
             ps5_notify(head.plan.title + " is copied to " +
                        destination_name(head.plan.destination) + after);
             continue; // the next game, after its space check
@@ -2835,7 +2858,7 @@ std::string discard_files(const CopyPlan &plan, const std::function<void(float)>
 std::string discard_install(const CopyPlan &plan)
 {
     if (!plan.package_base)
-        return "it may share its title ID with a game on the PS5, so NASBridge Plus leaves it. Remove it "
+        return "it may share its title ID with a game on the PS5, so NASBridge Library leaves it. Remove it "
                "from the PS5's Downloads or home screen";
     if (plan.title_id.empty())
         return "its title ID isn't known. Delete it from the PS5's home screen";
@@ -2971,8 +2994,8 @@ void delete_folder_files(const SharedPtr &shared, const std::string &title_id,
     }
     shared->set_removal(TransferState::failed,
                         "The game is off the home screen, but not all of its files were deleted (" + said +
-                            "). Choose Delete the rest to finish; otherwise NASBridge Plus finishes "
-                            "the next time NASBridge Plus starts.");
+                            "). Choose Delete the rest to finish; otherwise NASBridge Library finishes "
+                            "the next time NASBridge Library starts.");
 }
 
 // At start-up: what deletes cut short left in .nasbridge-deleting, finished
@@ -3154,7 +3177,7 @@ void remove_game(const SharedPtr &shared, const std::string &title_id)
         if (reason_code == "game_active")
             return shared->set_removal(
                 TransferState::failed,
-                "ShadowMountPlus won't change this game while NASBridge Plus is open. If it's older "
+                "ShadowMountPlus won't change this game while NASBridge Library is open. If it's older "
                 "than 1.7beta6-fix2, update it; otherwise restart the PS5, then delete the game.");
         return shared->set_removal(TransferState::failed,
                                    "ShadowMountPlus wouldn't delete the game: " + refused + ". " +
@@ -3351,13 +3374,18 @@ void Transfers::load()
     }
     std::lock_guard<std::mutex> hold(shared_->lock);
     shared_->queue.clear();
+    text.clear();
+    if (save::read_file(history_file(), &text, kHistoryFileLimit))
+        shared_->history = history_from_text(text);
+    else
+        shared_->history.clear();
     for (const SavedItem &item : saved)
         // An install that was with the helper goes on without NASBridge (it
         // says how it went); packages still waiting, or paused, stay queued.
         if (!item.plan.package || !item.plan.handed)
             shared_->queue.push_back({item.plan, item.estimate, item.done, item.started});
     shared_->state = shared_->queue.empty() ? QueueState::idle : QueueState::paused;
-    shared_->message = shared_->queue.empty() ? "" : "Stopped when NASBridge Plus closed";
+    shared_->message = shared_->queue.empty() ? "" : "Stopped when NASBridge Library closed";
     shared_->save();
 
     // Deletes cut short last time (NASBridge closed, a crash, a power cut):
@@ -3437,7 +3465,7 @@ bool Transfers::enqueue(const Connection &connection, const NasGame &game, const
     if (!safe_name(plan.name) || plan.entry.find('\n') != std::string::npos ||
         plan.title.find('\n') != std::string::npos)
     {
-        *why = "NASBridge Plus can't copy a game with this name: \"" + plan.name + "\"";
+        *why = "NASBridge Library can't copy a game with this name: \"" + plan.name + "\"";
         return false;
     }
     for (const Item &queued : shared_->queue)
@@ -3483,7 +3511,8 @@ bool Transfers::pause()
     return true;
 }
 
-bool Transfers::resume(const Connection &connection, std::string *why)
+bool Transfers::resume(const Connection &connection, std::string *why,
+                       const TransferRecord *retry)
 {
     std::lock_guard<std::mutex> hold(shared_->lock);
     if (shared_->worker)
@@ -3495,6 +3524,21 @@ bool Transfers::resume(const Connection &connection, std::string *why)
     {
         *why = "The queue is empty";
         return false;
+    }
+    if (retry)
+    {
+        const auto &front = shared_->queue.front().plan;
+        const auto latest = std::find_if(shared_->history.begin(), shared_->history.end(),
+            [&](const TransferRecord &item)
+            { return matches_transfer(item, front.entry, front.destination, front.nas, front.package); });
+        if (latest == shared_->history.end() || !failed_transfer(*latest) ||
+            !matches_transfer(*retry, front.entry, front.destination, front.nas, front.package) ||
+            latest->when != retry->when || latest->outcome != retry->outcome ||
+            latest->reason != retry->reason)
+        {
+            *why = "Retry is available only for the stopped item at the front of the queue";
+            return false;
+        }
     }
     for (const Item &queued : shared_->queue)
         if (queued.plan.nas != nas_identity(connection))
@@ -3604,7 +3648,7 @@ bool Transfers::remove_installed(const std::string &title_id, const std::string 
     }
     if (shared_->finishing)
     {
-        *why = "NASBridge Plus is finishing an earlier delete: try again in a moment";
+        *why = "NASBridge Library is finishing an earlier delete: try again in a moment";
         return false;
     }
     TransferStatus status;
@@ -3671,6 +3715,7 @@ QueueStatus Transfers::queue() const
     status.files_total = shared_->files_total;
     status.discarding = shared_->discarding;
     status.discarded = shared_->discarded;
+    status.history = shared_->history;
     status.finished_entry = shared_->finished_entry;
     status.finished_destination = shared_->finished_destination;
     status.finished_install = shared_->finished_install;

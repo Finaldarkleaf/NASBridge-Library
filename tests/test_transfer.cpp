@@ -389,7 +389,7 @@ int main(int argc, char **argv)
                   "a held-back scan marks the game as waiting for NASBridge to close");
             const std::vector<std::string> sent = notes();
             check(noted(sent, "Game One is copied to " + dest +
-                                  ". Close NASBridge Plus to add the game to your home screen."),
+                                  ". Close NASBridge Library to add the game to your home screen."),
                   "the notification says to close NASBridge", joined(sent));
             set_control("{}");
         }
@@ -536,7 +536,7 @@ int main(int argc, char **argv)
             QueueStatus q = transfers.queue();
             check(q.state == QueueState::paused && order(q) == "Game One;Img.exfat;" &&
                       q.entries[0].started && q.entries[0].done > (6u << 20) &&
-                      q.message == "Stopped when NASBridge Plus closed",
+                      q.message == "Stopped when NASBridge Library closed",
                   "the queue comes back paused, with its progress", order(q) + " " + name(q.state));
             Connection other = connection;
             other.host = "127.0.0.2";
@@ -851,7 +851,7 @@ int main(int argc, char **argv)
                      { return transfers.removal().state != TransferState::deleting; });
             check(transfers.removal().state == TransferState::failed && there(game_dir) &&
                       read_text(ps5root + "/uninstalled.txt").empty() &&
-                      transfers.removal().message.find("won't change this game while NASBridge Plus "
+                      transfers.removal().message.find("won't change this game while NASBridge Library "
                                                        "is open") != std::string::npos,
                   "when ShadowMountPlus refuses an attached game, nothing else deletes it",
                   transfers.removal().message);

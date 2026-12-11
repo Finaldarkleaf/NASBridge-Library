@@ -84,7 +84,7 @@ ProbeResult describe_listing(const Connection &connection, const std::string &bo
 {
     std::vector<DavEntry> entries;
     if (!parse_listing(body, folder_path(connection), &entries))
-        return failed("The NAS sent an answer NASBridge Plus can't read",
+        return failed("The NAS sent an answer NASBridge Library can't read",
                       "It said the request worked, but listed nothing. Check that this is the "
                       "NAS's WebDAV address.");
     return describe_entries(connection, listed(entries));
@@ -477,7 +477,7 @@ ProbeResult interpret_response(const Connection &connection, int status, const s
             return failed("The NAS wants HTTPS",
                           "HTTPS isn't supported yet. Turn on HTTP for WebDAV (Synology: port "
                           "5005) and use that port.");
-        return failed("The NAS sent NASBridge Plus elsewhere",
+        return failed("The NAS sent NASBridge Library elsewhere",
                       location.empty() ? "Check the address and folder."
                                        : "It pointed to " + location +
                                              ". Use that address and folder here.");

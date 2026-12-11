@@ -527,3 +527,11 @@ build/host/test_library_view: tests/test_library_view.cpp app/screens/library_vi
 run-library-view: build/host/test_library_view
 	$<
 test-run: run-library-view
+
+.PHONY: run-transfer-history
+build/host/test_transfer_history: tests/test_transfer_history.cpp app/screens/transfer_history.hpp
+	@mkdir -p $(@D)
+	$(HOST_TEST_CXX) -std=c++20 -Wall -Wextra -Werror -o $@ $<
+run-transfer-history: build/host/test_transfer_history
+	$<
+test-run: run-transfer-history

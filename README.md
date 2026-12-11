@@ -1,10 +1,10 @@
-# NASBridge Plus for PS5
+# NASBridge Library for PS5
 
 Browse your NAS game library on PS5, install packages, and manage updates and DLC from each game’s page. Supports **SMB** and **WebDAV**, with a controller-friendly interface and an installation/copy queue.
 
-NASBridge Plus is a modified fork based on [PSBrew’s NASBridge 0.8.0-beta.20](https://github.com/PSBrew/nasbridge), building on the work of the [original NASBridge contributors](https://github.com/J7mbo/nasbridge-ps5). Original credits and licenses are preserved.
+NASBridge Library (formerly NASBridge Plus by Finaldarkleaf) is an independent fork based on [PSBrew’s NASBridge 0.8.0-beta.20](https://github.com/PSBrew/nasbridge), building on the work of the [original NASBridge contributors](https://github.com/J7mbo/nasbridge-ps5). Original credits and licenses are preserved.
 
-**Current release: 0.8.7 · Games tab**
+**PS5 · Games tab**
 
 Launching from Games, package grouping, installation, installed-DLC detection, duplicate handling, natural sorting, installation review, and the SMB folder-transfer fix have been confirmed working on the tester’s PS5. This does not imply testing on every firmware or NAS configuration.
 
@@ -27,20 +27,29 @@ Launching from Games, package grouping, installation, installed-DLC detection, d
 - **External destinations:** copy supported games to connected external drives.
 - **Read-only NAS access:** installing or deleting through the app does not modify the files on your NAS.
 
-## Library controls in this source preview
+## Library controls
 
 - **L2 / R2:** switch between All, Not installed, Installed, PS4 and PS5.
 - **Square:** search by title or title ID. Submit an empty search to clear it.
 - **R1:** cycle Title order, Largest first and Smallest first. Unknown sizes stay at the end of size sorts.
 - Platform (PS4 or PS5) and Installed are independent badges. An unrecognized or missing title ID leaves the platform badge blank.
 
-The source preview has not been published as a release. It does not change the
-PS5's install destination. The storage check is still an estimate because the
-download size can differ from the final installed size.
+The PS5 still chooses the package install destination. The preflight check uses internal storage figures, and download size can differ from the final installed size.
 
 For release maintenance, `python3 tools/check_catalog.py` checks that the
 catalog matches `VERSION`. Add `--write` when preparing a stable release to
 refresh the catalog locally. This does not upload or publish anything.
+
+### Transfer History
+
+Open the Queue and press **R1** to switch to History. It keeps the latest 30
+attempts on this PS5, including copies, package handoffs, and stopped attempts
+with their reported reasons. **Sent to PS5** records a handoff, not confirmation
+of an installed package.
+
+Press **Cross** on a retryable row to resume the matching item at the front of
+the stopped queue. This resumes the existing queue; it does not add a duplicate
+or rebuild a job that was removed. Use **Circle** or **R1** to go back.
 
 ## Screenshots
 
@@ -48,7 +57,7 @@ These screenshots show the console-tested **0.8.1 interface**. Version 0.8.5 add
 
 ### Game library
 
-![NASBridge Plus library with installation filters, game covers and package sizes](docs/screenshots/plus-library.png)
+![NASBridge Library library with installation filters, game covers and package sizes](docs/screenshots/plus-library.png)
 
 Browse base games using the All, Not installed and Installed filters. Matching updates and DLC are grouped inside each game’s page.
 
@@ -77,34 +86,34 @@ The upstream README reports firmware 13.60 testing. Plus features have been test
 ## Install
 
 1. Install and run a compatible version of [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus/releases).
-2. Download **`NASBridge-Plus-0.8.7.elf`** from [Releases](https://github.com/Finaldarkleaf/NASBridge-Plus/releases).
+2. Download the `.elf` asset from the [latest release](https://github.com/Finaldarkleaf/NASBridge-Plus/releases/latest).
 3. Send the ELF to your PS5’s loader on port **9021**, using a payload sender such as [ps5upload](https://github.com/phantomptr/ps5upload).
 4. Wait for the installation notification and the normal ShadowMountPlus scan.
-5. Open **NASBridge Plus** from the PS5’s **Games tab**.
+5. Open **NASBridge Library** from the PS5’s **Games tab**.
 
 From a Mac or Linux terminal, a compatible `nc` command can also send the ELF:
 
 ```sh
-nc -w 5 192.168.1.123 9021 < NASBridge-Plus-0.8.7.elf
+nc -w 5 192.168.1.123 9021 < "DOWNLOADED-FILE.elf"
 ```
 
-Replace `192.168.1.123` with your PS5’s IP address.
+Replace `192.168.1.123` with your PS5’s IP address and `DOWNLOADED-FILE.elf` with the downloaded filename.
 
 ### Updating
 
-Close NASBridge Plus completely, then send the newer release ELF in the same way.
+Close the app completely before updating. Earlier releases and the current Payload Manager entry may still be named NASBridge Plus.
 
 The installer updates the existing app. Its title ID and saved-data locations are retained, preserving your connection settings.
 
 ### Removing the app
 
-Delete `/data/homebrew/LAPY62737`, then remove NASBridge Plus’s tile from the home screen.
+Delete `/data/homebrew/LAPY62737`, then remove NASBridge Library’s tile from the home screen.
 
 Remove the folder first: ShadowMountPlus can rediscover a tile whose app folder remains.
 
 ## Connect your NAS
 
-1. Open NASBridge Plus.
+1. Open NASBridge Library.
 2. Press **Options** to open Settings.
 3. Enter your NAS address and connection details.
 4. Use the folder browser to select your games folder.
@@ -239,7 +248,7 @@ Large folder sizes are measured by listing their contents. Libraries containing 
 
 Packages are handed to the PS5’s installer and served from the NAS as requested, rather than keeping a separate downloaded PKG copy on the PS5.
 
-PKG installations cannot pause like folder copies: pausing stops the installation, and resuming starts it again. Closing NASBridge Plus does not necessarily stop a package installation already handled by the system installer.
+PKG installations cannot pause like folder copies: pausing stops the installation, and resuming starts it again. Closing NASBridge Library does not necessarily stop a package installation already handled by the system installer.
 
 ### Images
 
@@ -312,6 +321,6 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party copyrights 
 
 ## License
 
-NASBridge Plus is licensed under [GPL-3.0-or-later](LICENSE). Third-party components retain their own licenses.
+NASBridge Library is licensed under [GPL-3.0-or-later](LICENSE). Third-party components retain their own licenses.
 
-NASBridge Plus is an independent homebrew project and is not affiliated with or endorsed by Sony Interactive Entertainment.
+NASBridge Library is an independent homebrew project and is not affiliated with or endorsed by Sony Interactive Entertainment.

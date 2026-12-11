@@ -132,7 +132,7 @@ def main():
     check(modes_open(dest), "every file and folder is open to every user (0777)")
     check(not os.path.exists(os.path.join(prefix, "data", "nasbridge", "staging")),
           "the staging folder is gone")
-    check("[notify] NASBridge Plus 9.9.9 installed" in r.stdout, "a first install says so",
+    check("[notify] NASBridge Library 9.9.9 installed" in r.stdout, "a first install says so",
           r.stdout.strip())
     check(FakeSmp.scans == [("/api/v1/scan", b"{}")], "ShadowMountPlus is asked to scan",
           str(FakeSmp.scans))
@@ -145,7 +145,7 @@ def main():
     r = run(binary, prefix)
     check(r.returncode == 0 and same_tree(app, dest), "an update replaces the app",
           (r.stdout + r.stderr).strip())
-    check("[notify] NASBridge Plus updated to 9.9.9" in r.stdout, "an update says so", r.stdout.strip())
+    check("[notify] NASBridge Library updated to 9.9.9" in r.stdout, "an update says so", r.stdout.strip())
     check(filecmp.cmp(os.path.join(app, "sce_sys", "icon0.png"), os.path.join(meta, "icon0.png"),
                       shallow=False) and
           filecmp.cmp(os.path.join(app, "sce_sys", "pic0.dds"), os.path.join(meta, "pic0.dds"),

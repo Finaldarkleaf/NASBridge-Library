@@ -14,7 +14,8 @@
 //   Cross      lift / set down
 //   Square     pause / resume the queue
 //   Triangle   remove the focused game (asks first when it has copied files)
-//   Circle     set down, or close
+//   R1         switch between Queue and Transfer History
+//   Circle     set down, return to Queue, or close
 
 #pragma once
 
@@ -85,6 +86,8 @@ class QueuePanel
     bool open_ = false;
     int focus_ = 0;
     bool lifted_ = false;
+    bool history_open_ = false;
+    int history_focus_ = 0;
     tween::Spring shown_;
     tween::Spring ring_; // the highlight's row
     tween::Spring lift_; // 0..1: how lifted the focused row is

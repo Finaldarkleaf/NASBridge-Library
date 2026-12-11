@@ -374,7 +374,7 @@ std::string build_request(const Connection &connection, const std::string &metho
         host += ":" + std::to_string(connection.effective_port());
     std::string request = method + " " + percent_encode_path(path) + " HTTP/1.1\r\n"
                           "Host: " + host + "\r\n"
-                          "User-Agent: NASBridge Plus\r\n";
+                          "User-Agent: NASBridge Library\r\n";
     request += extra_headers;
     if (!body.empty() || method == "PROPFIND")
         request += "Content-Length: " + std::to_string(body.size()) + "\r\n";

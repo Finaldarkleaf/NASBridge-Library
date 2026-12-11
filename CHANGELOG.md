@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased source preview
+## Unreleased
+
+- Added Transfer History with saved outcomes, failure reasons, and retry for the stopped queue item.
+- New name, **NASBridge Library**, and a distinct Games-tab icon. The app keeps its existing title ID and settings paths.
+- Updated README download instructions to point to the current published release.
+
+## NASBridge Plus 0.9.0
 
 - Added independent PS4/PS5 and Installed cover badges.
 - Added PS4/PS5 filters, title/title-ID search, and size sorting.

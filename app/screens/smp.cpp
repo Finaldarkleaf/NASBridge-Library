@@ -21,7 +21,7 @@ int g_smp_port = 10101;
 // NASBridge itself: a ShadowMountPlus older than 1.7beta6 counts any open app
 // as a running game, and refuses changes until it closes.
 const char *const kNasBridgeIsAGame =
-    "ShadowMountPlus won't do this while NASBridge Plus is open: update it to 1.7beta6-fix2 or newer";
+    "ShadowMountPlus won't do this while NASBridge Library is open: update it to 1.7beta6-fix2 or newer";
 
 // One API call. On success the reply's JSON is in *json. Fails with a short
 // reason when ShadowMountPlus doesn't answer or says no ("status" non-zero).

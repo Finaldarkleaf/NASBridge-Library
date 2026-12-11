@@ -44,6 +44,7 @@
 
 #pragma once
 
+#include "concepts/transfer_history.hpp"
 #include "concepts/connection.hpp"
 #include "concepts/nas_library.hpp"
 
@@ -159,6 +160,7 @@ struct QueueStatus
     // Paused because the front game's drive was unplugged: that destination
     // ("/mnt/usb0/homebrew"). Resume when the drive is back.
     std::string drive_wait;
+    TransferHistory history; // newest first; saved independently of the queue
     std::vector<QueueEntry> entries; // front first; [0] is the one copying
     // The front game while the queue runs:
     TransferState phase = TransferState::idle; // preparing, copying or finishing
@@ -233,7 +235,8 @@ class Transfers
                  const std::string &destination, std::string *why, bool on_ps5 = false,
                  bool install_package = true);
     bool pause();
-    bool resume(const Connection &connection, std::string *why);
+    bool resume(const Connection &connection, std::string *why,
+                const TransferRecord *retry = nullptr);
     // Moves the game at `index` one place (delta -1 up, +1 down). The game
     // being copied stays put while the queue runs.
     bool move(int index, int delta, std::string *why);

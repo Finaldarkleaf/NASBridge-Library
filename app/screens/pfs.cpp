@@ -347,7 +347,7 @@ bool PfsReader::extent(std::uint32_t inode, Extent *out, std::string *why)
         run = u32(d + 0x94 + k * 4) == 0 || u32(d + 0x94 + k * 4) == 0xffffffffu;
     if (!run)
     {
-        *why = "the PFS image stores a file in a way NASBridge Plus can't read";
+        *why = "the PFS image stores a file in a way NASBridge Library can't read";
         return false;
     }
     e.at = static_cast<std::uint64_t>(first) * block_size_;

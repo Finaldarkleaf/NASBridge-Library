@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="tile" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#142d51"/>
+      <stop offset="1" stop-color="#060e23"/>
+    </linearGradient>
+    <linearGradient id="cases" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#a5f8ff"/>
+      <stop offset="0.35" stop-color="#55e3fd"/>
+      <stop offset="1" stop-color="#18a7e4"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tile)" d="M0 0h512v512H0z"/>
+  <rect x="19" y="19" width="474" height="474" rx="78" fill="none" stroke="#315579" stroke-width="3"/>
+  <path fill="#090f20" opacity=".78" d="M108 435a148 14 0 1 0 296 0 148 14 0 1 0-296 0"/>
+  <g fill="#060e23" opacity=".85">
+    <rect x="131" y="153" width="56" height="192" rx="13"/>
+    <rect x="211" y="133" width="56" height="212" rx="13"/>
+    <path d="M294 148l31-8a13 13 0 0 1 16 9l44 169a13 13 0 0 1-9 16l-31 8a13 13 0 0 1-16-9l-44-169a13 13 0 0 1 9-16z"/>
+  </g>
+  <g fill="url(#cases)">
+    <rect x="125" y="141" width="56" height="192" rx="12"/>
+    <rect x="205" y="115" width="56" height="218" rx="12"/>
+    <rect x="295" y="136" width="56" height="194" rx="12" transform="rotate(-14 323 233)"/>
+  </g>
+  <g fill="#164769" opacity=".8">
+    <rect x="140" y="161" width="26" height="8" rx="4"/>
+    <rect x="220" y="135" width="26" height="8" rx="4"/>
+    <rect x="310" y="156" width="26" height="8" rx="4" transform="rotate(-14 323 233)"/>
+  </g>
+  <rect x="105" y="350" width="302" height="63" rx="19" fill="#0b1c34" stroke="#4cc8f0" stroke-width="5"/>
+  <path d="M134 378h71" stroke="#325678" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="370" cy="381" r="13" fill="#5ef9d2" opacity=".18"/>
+  <circle cx="370" cy="381" r="7" fill="#7dffdd"/>
+</svg>

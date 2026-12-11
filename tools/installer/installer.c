@@ -707,7 +707,7 @@ int main(void) {
   kernel_set_proc_rootdir(getpid(), kernel_get_root_vnode());
 #endif
 
-  notify("Installing NASBridge Plus " NASBRIDGE_VERSION "...");
+  notify("Installing NASBridge Library " NASBRIDGE_VERSION "...");
   g_err[0] = '\0';
   rc = embedded_open();
   if (rc == 0) rc = run_install(-1, &files, &bytes, &pictures);
@@ -718,12 +718,12 @@ int main(void) {
   if (rc == 0) {
     ask_smp_scan();
     if (g_replaced)
-      snprintf(line, sizeof line, "NASBridge Plus updated to " NASBRIDGE_VERSION);
+      snprintf(line, sizeof line, "NASBridge Library updated to " NASBRIDGE_VERSION);
     else
       snprintf(line, sizeof line,
-               "NASBridge Plus " NASBRIDGE_VERSION " installed. It appears on the home screen shortly.");
+               "NASBridge Library " NASBRIDGE_VERSION " installed. It appears on the home screen shortly.");
   } else {
-    snprintf(line, sizeof line, "NASBridge Plus " NASBRIDGE_VERSION " wasn't installed: %s",
+    snprintf(line, sizeof line, "NASBridge Library " NASBRIDGE_VERSION " wasn't installed: %s",
              g_err[0] ? g_err : "unknown error");
   }
   notify(line);
@@ -801,11 +801,11 @@ int main(void) {
 
   fd = listen_once(port);
   if (fd == -2) {
-    notify("NASBridge Plus installer: nothing connected, closed");
+    notify("NASBridge Library installer: nothing connected, closed");
     return 1;
   }
   if (fd < 0) {
-    notify("NASBridge Plus installer: could not open its port");
+    notify("NASBridge Library installer: could not open its port");
     return 1;
   }
 
@@ -818,11 +818,11 @@ int main(void) {
   rmdir(line);
   if (rc == 0 && g_uninstalling) {
     send_line(fd, "OK uninstalled\n");
-    notify("NASBridge Plus uninstalled");
+    notify("NASBridge Library uninstalled");
   } else if (rc == 0) {
     snprintf(line, sizeof line, "OK %u %llu %d\n", files, (unsigned long long)bytes, pictures);
     send_line(fd, line);
-    notify("NASBridge Plus installed");
+    notify("NASBridge Library installed");
   } else {
     snprintf(line, sizeof line, "ERR %s\n", g_err[0] ? g_err : "unknown error");
     send_line(fd, line);
