@@ -146,12 +146,15 @@ void Shell::update(const InputFrame &input, float dt)
         feedback_.play(audio::Cue::modal_close);
     }
 
-    // The active design sees everything the shell does not use; nothing at
-    // all while the info panel covers it.
+    // Reserve switcher buttons only when the switcher is enabled. In
+    // NASBridge's single-design shell, R1 belongs to Library and Queue.
     InputFrame forwarded = input;
-    forwarded.pressed &= ~kShellActions;
-    forwarded.released &= ~kShellActions;
-    forwarded.held &= ~kShellActions;
+    if (switcher)
+    {
+        forwarded.pressed &= ~kShellActions;
+        forwarded.released &= ~kShellActions;
+        forwarded.held &= ~kShellActions;
+    }
     if (info_open_)
     {
         forwarded = InputFrame{};
