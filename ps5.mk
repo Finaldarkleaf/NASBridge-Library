@@ -289,6 +289,8 @@ $(HOST_INSTALLER): $(INSTALLER_SRCS) tools/installer/sha256.h
 # headers changed) compile again. `make -j` builds and runs them side by side;
 # each test talks to its own fake NAS ports.
 HOST_OBJ := build/host/obj
+# Direct host targets can stage their inputs; the test driver already did so.
+HOST_APP_WORK ?= app-work
 HOST_INCLUDES := -DGL_GLEXT_PROTOTYPES=1 -I$(APP_WORK)/src -I$(APP_WORK)/.deps/ps5-opengl/current/include \
   -I$(APP_WORK)/$(LIBSMB2_DIR)/include
 host_objs = $(patsubst %.c,$(HOST_OBJ)/%.o,$(patsubst %.cpp,$(HOST_OBJ)/%.o,$(1)))
@@ -299,19 +301,19 @@ LIBSMB2_HOST := $(APP_WORK)/src/concepts/smb.cpp $(addprefix $(APP_WORK)/$(LIBSM
   $(addprefix $(APP_WORK)/$(LIBSMB2_DIR)/lib/,$(LIBSMB2_SRCS))
 
 # Our code and the tests with warnings on; the kit's own files without.
-$(HOST_OBJ)/$(APP_WORK)/src/concepts/%.o: $(APP_WORK)/src/concepts/%.cpp | app-work
+$(HOST_OBJ)/$(APP_WORK)/src/concepts/%.o: $(APP_WORK)/src/concepts/%.cpp | $(HOST_APP_WORK)
 	@mkdir -p $(@D)
 	clang++-18 -std=c++20 -O1 -Wall -Wextra -MMD -MP $(HOST_INCLUDES) -c $< -o $@
-$(HOST_OBJ)/tests/%.o: tests/%.cpp | app-work
+$(HOST_OBJ)/tests/%.o: tests/%.cpp | $(HOST_APP_WORK)
 	@mkdir -p $(@D)
 	clang++-18 -std=c++20 -O1 -Wall -Wextra -MMD -MP $(HOST_INCLUDES) -c $< -o $@
-$(HOST_OBJ)/%.o: %.cpp | app-work
+$(HOST_OBJ)/%.o: %.cpp | $(HOST_APP_WORK)
 	@mkdir -p $(@D)
 	clang++-18 -std=c++20 -O1 -MMD -MP $(HOST_INCLUDES) -c $< -o $@
-$(HOST_OBJ)/$(APP_WORK)/$(LIBSMB2_DIR)/%.o: $(APP_WORK)/$(LIBSMB2_DIR)/%.c | app-work
+$(HOST_OBJ)/$(APP_WORK)/$(LIBSMB2_DIR)/%.o: $(APP_WORK)/$(LIBSMB2_DIR)/%.c | $(HOST_APP_WORK)
 	@mkdir -p $(@D)
 	clang-18 -O1 -w -MMD -MP -DHAVE_CONFIG_H $(addprefix -I$(APP_WORK)/,$(LIBSMB2_INCLUDES)) -c $< -o $@
-$(HOST_OBJ)/%.o: %.c | app-work
+$(HOST_OBJ)/%.o: %.c | $(HOST_APP_WORK)
 	@mkdir -p $(@D)
 	clang-18 -O1 -w -MMD -MP -I$(APP_WORK)/src -c $< -o $@
 
@@ -458,9 +460,11 @@ run-smb-nas: $(HOST_SMB_NAS) $(HOST_COPIER)
 # app-work goes first, in a make of its own: it copies our sources into the
 # kit, and a make that copied them while also building would judge the
 # objects against the timestamps it saw before the copy (and keep stale ones).
+# Do not restage in test-run: parallel prerequisite scans can otherwise see
+# generated sources disappearing while app-work replaces their directories.
 test:
 	@$(MAKE) --no-print-directory -f ps5.mk app-work
-	@$(MAKE) --no-print-directory -f ps5.mk test-run
+	@$(MAKE) --no-print-directory -f ps5.mk test-run HOST_APP_WORK=
 .PHONY: test-run
 test-run: $(HOST_RUNS)
 
