@@ -2,10 +2,8 @@
 #pragma once
 
 #include <algorithm>
-#include <cctype>
+#include <charconv>
 #include <cstdint>
-#include <iomanip>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -31,12 +29,20 @@ inline std::string history_reason(std::string reason, const std::string &user,
                                   const std::string &secret)
 {
     // Network errors can contain credentials or URLs. Don't persist either.
+    const auto ascii_alnum = [](char c)
+    {
+        return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+    };
+    const auto ascii_space = [](char c)
+    {
+        return c == ' ' || (c >= '\t' && c <= '\r');
+    };
     for (std::size_t pos = 0; (pos = reason.find("://", pos)) != std::string::npos;)
     {
         auto begin = pos;
-        while (begin > 0 && std::isalnum(static_cast<unsigned char>(reason[begin - 1]))) --begin;
+        while (begin > 0 && ascii_alnum(reason[begin - 1])) --begin;
         auto end = pos + 3;
-        while (end < reason.size() && !std::isspace(static_cast<unsigned char>(reason[end]))) ++end;
+        while (end < reason.size() && !ascii_space(reason[end])) ++end;
         reason.replace(begin, end - begin, "[URL]");
         pos = begin + 5;
     }
@@ -76,12 +82,77 @@ inline void record_transfer(TransferHistory &items, TransferRecord item)
     if (items.size() > kHistoryLimit) items.resize(kHistoryLimit);
 }
 
-// The first line versions the format. Quoting preserves spaces and backslashes
-// in titles and paths. Unusual multiline records are not persisted.
+namespace history_codec
+{
+inline constexpr std::string_view header = "NASBRIDGE-HISTORY-1\n";
+
+inline void append_number(std::string &out, std::int64_t number)
+{
+    // A signed decimal int64 needs at most 20 characters.
+    char buf[24];
+    auto result = std::to_chars(buf, buf + sizeof(buf), number);
+    out.append(buf, result.ptr);
+    out.push_back(' ');
+}
+
+inline void append_quoted(std::string &out, std::string_view value)
+{
+    out.push_back('"');
+    for (char c : value)
+    {
+        if (c == '"' || c == '\\') out.push_back('\\');
+        out.push_back(c);
+    }
+    out.push_back('"');
+    out.push_back(' ');
+}
+
+inline void skip_space(std::string_view &row)
+{
+    while (!row.empty() && row.front() == ' ') row.remove_prefix(1);
+}
+
+inline bool take_number(std::string_view &row, std::int64_t &value)
+{
+    skip_space(row);
+    if (row.empty()) return false;
+    const auto end = row.data() + row.size();
+    const auto parsed = std::from_chars(row.data(), end, value);
+    if (parsed.ec != std::errc() || parsed.ptr == end || *parsed.ptr != ' ') return false;
+    row.remove_prefix(static_cast<std::size_t>(parsed.ptr - row.data()));
+    return true;
+}
+
+inline bool take_quoted(std::string_view &row, std::string &value)
+{
+    skip_space(row);
+    if (row.empty() || row.front() != '"') return false;
+    row.remove_prefix(1);
+    value.clear();
+    while (!row.empty())
+    {
+        char c = row.front();
+        row.remove_prefix(1);
+        if (c == '"') return row.empty() || row.front() == ' ';
+        if (c == '\\')
+        {
+            if (row.empty()) return false;
+            c = row.front();
+            row.remove_prefix(1);
+            if (c != '"' && c != '\\') return false;
+        }
+        value.push_back(c);
+    }
+    return false;
+}
+} // namespace history_codec
+
+// Keep the version-1 format, but avoid iostream and locale: the PS5 SDK
+// does not provide the wide-character locale symbols they pull in.
 inline std::string history_to_text(const TransferHistory &items)
 {
-    std::ostringstream out;
-    out << "NASBRIDGE-HISTORY-1\n";
+    using namespace history_codec;
+    std::string out(header);
     for (std::size_t i = 0; i < std::min(items.size(), kHistoryLimit); ++i)
     {
         const auto &r = items[i];
@@ -90,33 +161,41 @@ inline std::string history_to_text(const TransferHistory &items)
             r.destination.find_first_of("\r\n") != std::string::npos ||
             r.nas.find_first_of("\r\n") != std::string::npos ||
             r.reason.find_first_of("\r\n") != std::string::npos) continue;
-        out << static_cast<int>(r.outcome) << ' ' << r.when << ' ' << r.install << ' '
-            << std::quoted(r.entry) << ' ' << std::quoted(r.title) << ' '
-            << std::quoted(r.destination) << ' ' << std::quoted(r.nas) << ' '
-            << std::quoted(r.reason) << '\n';
+        append_number(out, static_cast<int>(r.outcome));
+        append_number(out, r.when);
+        append_number(out, r.install);
+        append_quoted(out, r.entry);
+        append_quoted(out, r.title);
+        append_quoted(out, r.destination);
+        append_quoted(out, r.nas);
+        append_quoted(out, r.reason);
+        out.back() = '\n';
+        if (out.size() > kHistoryFileLimit) return {};
     }
-    auto text = out.str();
-    return text.size() <= kHistoryFileLimit ? text : std::string();
+    return out;
 }
 
 inline TransferHistory history_from_text(const std::string &text)
 {
+    using namespace history_codec;
     TransferHistory items;
-    if (text.size() > kHistoryFileLimit) return items;
-    std::istringstream in(text);
-    std::string line;
-    if (!std::getline(in, line) || line != "NASBRIDGE-HISTORY-1") return items;
-    while (items.size() < kHistoryLimit && std::getline(in, line))
+    std::string_view rest(text);
+    if (rest.size() > kHistoryFileLimit || rest.substr(0, header.size()) != header) return items;
+    rest.remove_prefix(header.size());
+    while (!rest.empty() && items.size() < kHistoryLimit)
     {
-        std::istringstream row(line);
+        const auto newline = rest.find('\n');
+        auto row = rest.substr(0, newline);
+        rest.remove_prefix(newline == rest.npos ? rest.size() : newline + 1);
         TransferRecord r;
-        int outcome = 0, install = 0;
-        if (!(row >> outcome >> r.when >> install >> std::quoted(r.entry) >>
-              std::quoted(r.title) >> std::quoted(r.destination) >> std::quoted(r.nas) >>
-              std::quoted(r.reason))) continue;
-        row >> std::ws;
-        if (!row.eof() || outcome < 0 || outcome > 3 || install < 0 || install > 1 ||
-            r.entry.empty() || r.when < 0) continue;
+        std::int64_t outcome = 0, install = 0;
+        if (!take_number(row, outcome) || !take_number(row, r.when) || !take_number(row, install) ||
+            outcome < 0 || outcome > 3 || install < 0 || install > 1 || r.when < 0 ||
+            !take_quoted(row, r.entry) || !take_quoted(row, r.title) ||
+            !take_quoted(row, r.destination) || !take_quoted(row, r.nas) ||
+            !take_quoted(row, r.reason) || r.entry.empty()) continue;
+        skip_space(row);
+        if (!row.empty()) continue;
         r.outcome = static_cast<HistoryOutcome>(outcome);
         r.install = install != 0;
         items.push_back(std::move(r));
