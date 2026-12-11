@@ -13,8 +13,8 @@
 
 #include "ui/components/overlay.hpp"
 
-#include <ctime>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -68,12 +68,24 @@ const char *history_label(HistoryOutcome status)
 
 std::string history_time(std::int64_t when)
 {
-    const std::time_t timestamp = static_cast<std::time_t>(when);
-    std::tm calendar{};
+    using namespace std::chrono;
+    // Use UTC calendar arithmetic rather than platform-specific C time functions.
+    constexpr sys_days last_day = year{9999} / December / 31;
+    if (when <= 0 || when >= duration_cast<seconds>((last_day + days{1}).time_since_epoch()).count())
+        return "";
+    const sys_seconds timestamp{seconds{when}};
+    const auto midnight = floor<days>(timestamp);
+    const year_month_day calendar{midnight};
+    const auto elapsed = timestamp - midnight;
+    const auto hour = duration_cast<hours>(elapsed);
+    const auto minute = duration_cast<minutes>(elapsed - hour);
+    constexpr const char *months[] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     char date[32]{};
-    if (when <= 0 || !::gmtime_r(&timestamp, &calendar)) return "";
-    if (std::strftime(date, sizeof(date), "%d %b %H:%M UTC", &calendar) == 0) return "";
-    return date;
+    const int n = std::snprintf(date, sizeof(date), "%02u %s %02d:%02d UTC",
+                                unsigned(calendar.day()), months[unsigned(calendar.month()) - 1],
+                                static_cast<int>(hour.count()), static_cast<int>(minute.count()));
+    return n > 0 && static_cast<std::size_t>(n) < sizeof(date) ? date : "";
 }
 
 bool history_can_retry(const QueueStatus &queue, int index)
