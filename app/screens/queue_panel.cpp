@@ -885,7 +885,7 @@ void QueuePanel::draw(gfx::DrawList &list, std::uint32_t glass, float clock,
     layout.size = 32.0f;
     layout.text_size = 20.0f;
     layout.cy = panel.y + panel.h - 44.0f;
-    layout.item_gap = 28.0f;
+    layout.item_gap = 16.0f; // Fit all five controls inside the queue panel.
     const ui::Hint hints[] = {{ui::Button::cross, lifted_ ? "Put down" : "Move"},
                               {ui::Button::square, queue.running() ? "Pause" : "Resume"},
                               {ui::Button::triangle, "Remove"},
