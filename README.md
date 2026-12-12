@@ -8,7 +8,7 @@ NASBridge Library (formerly NASBridge Plus by Finaldarkleaf) is an independent f
 
 Launching from Games, package grouping, installation, installed-DLC detection, duplicate handling, natural sorting, installation review, and the SMB folder-transfer fix have been confirmed working on the tester’s PS5. This does not imply testing on every firmware or NAS configuration.
 
-[Download the latest release](https://github.com/Finaldarkleaf/NASBridge-Plus/releases/latest) · [Changelog](CHANGELOG.md)
+[Download the latest release](https://github.com/Finaldarkleaf/NASBridge-Library/releases/latest) · [Changelog](CHANGELOG.md)
 
 ## Features
 
@@ -86,7 +86,7 @@ The upstream README reports firmware 13.60 testing. Plus features have been test
 ## Install
 
 1. Install and run a compatible version of [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus/releases).
-2. Download the `.elf` asset from the [latest release](https://github.com/Finaldarkleaf/NASBridge-Plus/releases/latest).
+2. Download the `.elf` asset from the [latest release](https://github.com/Finaldarkleaf/NASBridge-Library/releases/latest).
 3. Send the ELF to your PS5’s loader on port **9021**, using a payload sender such as [ps5upload](https://github.com/phantomptr/ps5upload).
 4. Wait for the installation notification and the normal ShadowMountPlus scan.
 5. Open **NASBridge Library** from the PS5’s **Games tab**.
@@ -287,7 +287,7 @@ The project uses a Docker-based toolchain.
 | Command | Purpose |
 | --- | --- |
 | `make build` | Build the project into `out/`. |
-| `make release` | Build `out/NASBridge-Plus-<version>.elf`. |
+| `make release` | Build `out/NASBridge-Library-<version>.elf`. |
 | `make install PS5_HOST=<ip>` | Build and install to the PS5. |
 | `make uninstall PS5_HOST=<ip>` | Remove the app using the project’s uninstall workflow. |
 | `make test` | Run the project’s test suites. |

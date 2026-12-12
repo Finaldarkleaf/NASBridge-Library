@@ -127,13 +127,13 @@ $(COPIER): app/screens/dlc_status_protocol.h $(COPIER_SRCS) $(COPIER_SMB_OBJS) $
 	@sha256sum $@
 
 # ---- release: one ELF that installs the app ----
-# out/NASBridge-<version>.elf is the installer (tools/installer) built with
+# out/NASBridge-Library-<version>.elf is the installer (tools/installer) built with
 # the app inside it: sent to the PS5's ELF loader, it installs or updates
 # NASBridge on its own. The app folder is packed as the installer's own install
 # stream, zlib-compressed (tools/release/pack.py), and linked in by
 # tools/release/blob.S. zlib's decompressor comes from the source the UI kit
 # already fetched into the image.
-RELEASE      := $(OUT_DIR)/NASBridge-Plus-$(VERSION).elf
+RELEASE      := $(OUT_DIR)/NASBridge-Library-$(VERSION).elf
 RELEASE_DIR  := $(BUILD_DIR)/release
 ZLIB_SRC     := $(KIT)/.deps/native/zlib/zlib-1.3.2
 ZLIB_OBJS    := $(patsubst %,$(RELEASE_DIR)/zlib/%.o,adler32 crc32 inffast inflate inftrees zutil)
