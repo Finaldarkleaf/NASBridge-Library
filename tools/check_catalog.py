@@ -1,4 +1,4 @@
-"""Check or refresh NASBridge Plus release metadata locally; never publishes."""
+"""Check or refresh NASBridge Library release metadata locally; never publishes."""
 import argparse
 import json
 from pathlib import Path
@@ -13,19 +13,19 @@ def main():
     catalog_path = root / "nasbridge.json"
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        parser.error("VERSION must be a stable release number such as 0.8.7")
+        parser.error("VERSION must be a stable release number such as 0.10.0")
     with catalog_path.open(encoding="utf-8") as file:
         catalog = json.load(file)
     matches = [item for item in catalog["payloads"] if item.get("id") == "nasbridge-plus"]
     if len(matches) != 1:
         parser.error("nasbridge.json must contain exactly one nasbridge-plus entry")
     item = matches[0]
-    filename = f"NASBridge-Plus-{version}.elf"
+    filename = f"NASBridge-Library-{version}.elf"
     data = {
         "version": version,
         "filename": filename,
         "url": (
-            "https://github.com/Finaldarkleaf/NASBridge-Plus/releases/download/"
+            "https://github.com/Finaldarkleaf/NASBridge-Library/releases/download/"
             f"v{version}/{filename}"
         ),
     }

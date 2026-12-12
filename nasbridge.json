@@ -1,15 +1,15 @@
 {
-  "name": "NASBridge Plus",
+  "name": "NASBridge Library",
   "payloads": [
     {
       "id": "nasbridge-plus",
-      "name": "NASBridge Plus Installer",
-      "filename": "NASBridge-Plus-0.9.0.elf",
-      "url": "https://github.com/Finaldarkleaf/NASBridge-Plus/releases/download/v0.9.0/NASBridge-Plus-0.9.0.elf",
-      "version": "0.9.0",
-      "description": "Install or update NASBridge Plus. Close the app before running. Requires ShadowMountPlus.",
+      "name": "NASBridge Library Installer",
+      "filename": "NASBridge-Library-0.10.0.elf",
+      "url": "https://github.com/Finaldarkleaf/NASBridge-Library/releases/download/v0.10.0/NASBridge-Library-0.10.0.elf",
+      "version": "0.10.0",
+      "description": "Install or update NASBridge Library. Close the app before running. Requires ShadowMountPlus.",
       "category": "Tools",
-      "source": "https://github.com/Finaldarkleaf/NASBridge-Plus"
+      "source": "https://github.com/Finaldarkleaf/NASBridge-Library"
     }
   ]
 }
