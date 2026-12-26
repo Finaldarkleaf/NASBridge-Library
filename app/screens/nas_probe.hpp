@@ -49,10 +49,11 @@ ProbeResult interpret_response(const Connection &connection, int status,
 // What a failed connect or read means (an errno value).
 ProbeResult interpret_socket_error(const Connection &connection, int error, bool connecting);
 
-// A game in one file the library reads: an .exfat, a .ffpfsc (a compressed
-// image, see ffpfsc.hpp) or a .pkg (a package the PS5 installs, see pkg.hpp).
-// Any case.
+// A game in one file the library reads: an .exfat, an uncompressed .ffpkg, a
+// .ffpfsc (a compressed image, see ffpfsc.hpp) or a .pkg (a package the PS5
+// installs, see pkg.hpp). Any case.
 bool is_image_name(const std::string &name);
+bool is_ffpkg_image_name(const std::string &name);
 bool is_compressed_image_name(const std::string &name);
 bool is_package_name(const std::string &name);
 
@@ -63,7 +64,8 @@ bool is_package_name(const std::string &name);
 struct GameCount
 {
     int folder_games = 0;
-    int image_games = 0;      // .exfat, .ffpfsc and .pkg
+    int image_games = 0;      // .exfat, .ffpkg, .ffpfsc and .pkg
+    int ffpkg_games = 0;      // ... of which uncompressed .ffpkg
     int compressed_games = 0; // ... of which .ffpfsc
     int package_games = 0;    // ... and of which .pkg
     int other_folders = 0; // no game inside (patches, backports, downloads...)

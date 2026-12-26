@@ -242,6 +242,8 @@ bool count_in(const std::string &root, const std::vector<Listed> &top, const Lis
         else if (is_image_name(entry.name) && !is_package_name(entry.name))
         {
             ++count->image_games;
+            if (is_ffpkg_image_name(entry.name))
+                ++count->ffpkg_games;
             if (is_compressed_image_name(entry.name))
                 ++count->compressed_games;
             if (is_package_name(entry.name))
@@ -309,6 +311,8 @@ bool count_in(const std::string &root, const std::vector<Listed> &top, const Lis
         else if (!image.empty())
         {
             ++count->image_games;
+            if (is_ffpkg_image_name(image))
+                ++count->ffpkg_games;
             if (is_compressed_image_name(image))
                 ++count->compressed_games;
             if (is_package_name(image))
@@ -332,8 +336,13 @@ bool count_in(const std::string &root, const std::vector<Listed> &top, const Lis
 
 bool is_image_name(const std::string &name)
 {
-    return ends_with_nocase(name, ".exfat") || is_compressed_image_name(name) ||
-           is_package_name(name);
+    return ends_with_nocase(name, ".exfat") || is_ffpkg_image_name(name) ||
+           is_compressed_image_name(name) || is_package_name(name);
+}
+
+bool is_ffpkg_image_name(const std::string &name)
+{
+    return ends_with_nocase(name, ".ffpkg");
 }
 
 bool is_package_name(const std::string &name)
@@ -358,12 +367,14 @@ std::string describe_count(const Connection &connection, const GameCount &count)
     else
     {
         text = "Found " + plural(games, "game", "games") + ": ";
-        const int exfat = count.image_games - count.compressed_games - count.package_games;
+        const int exfat = count.image_games - count.ffpkg_games - count.compressed_games - count.package_games;
         std::vector<std::string> kinds;
         if (count.folder_games > 0)
             kinds.push_back(plural(count.folder_games, "folder game", "folder games"));
         if (exfat > 0)
             kinds.push_back(plural(exfat, ".exfat game", ".exfat games"));
+        if (count.ffpkg_games > 0)
+            kinds.push_back(plural(count.ffpkg_games, ".ffpkg game", ".ffpkg games"));
         if (count.compressed_games > 0)
             kinds.push_back(plural(count.compressed_games, ".ffpfsc game", ".ffpfsc games"));
         if (count.package_games > 0)
@@ -380,6 +391,10 @@ std::string describe_count(const Connection &connection, const GameCount &count)
         else if (exfat > 0)
         {
             text += exfat == 1 ? "an .exfat game" : "all .exfat games";
+        }
+        else if (count.ffpkg_games > 0)
+        {
+            text += count.ffpkg_games == 1 ? "a .ffpkg game" : "all .ffpkg games";
         }
         else if (count.compressed_games > 0)
         {

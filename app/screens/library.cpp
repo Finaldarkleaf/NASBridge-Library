@@ -978,6 +978,7 @@ class Library final : public app::Concept
         game.title = found.title;
         game.format = !found.image                              ? "Game folder"
                       : is_compressed_image_name(found.image_path) ? "ffpfsc image"
+                      : is_ffpkg_image_name(found.image_path)      ? "ffpkg image"
                       : is_package_name(found.image_path)          ? "Game package"
                                                                    : "exFAT image";
         if (is_package_name(found.image_path))
