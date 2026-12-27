@@ -235,8 +235,10 @@ class Transfers
                  const std::string &destination, std::string *why, bool on_ps5 = false,
                  bool install_package = true);
     bool pause();
+    // Resume the front game, or promote the game at `index` to the front
+    // first (its paused turn moves back in the queue).
     bool resume(const Connection &connection, std::string *why,
-                const TransferRecord *retry = nullptr);
+                const TransferRecord *retry = nullptr, int index = 0);
     // Moves the game at `index` one place (delta -1 up, +1 down). The game
     // being copied stays put while the queue runs.
     bool move(int index, int delta, std::string *why);

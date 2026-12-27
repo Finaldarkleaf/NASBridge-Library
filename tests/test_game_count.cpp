@@ -166,6 +166,8 @@ int main(int argc, char **argv)
     file(g + "/J/a/b/c/d/e/sce_sys/param.json", kParam); // deeper: now found by recursive folder discovery
     file(g + "/K.ffpfsc");                               // a compressed image
     file(g + "/L/L.ffpfsc");                             // ... in a folder
+    file(g + "/Q.ffpkg");                               // an uncompressed UFS2 image
+    file(g + "/R/R.ffpkg");                             // ... in a folder
     file(g + "/PS5/notpkg/PPSA18690-app0_Lost_Ruins/sce_sys/param.json", kParam);
     file(g + "/PS5/notpkg/PPSA18690-app0_Lost_Ruins/eboot.bin", std::string(1234, 'L'));
     file(g + "/PS5/notpkg/Other_Game/sce_sys/param.json", kParam);
@@ -227,16 +229,18 @@ int main(int argc, char **argv)
         },
         &count);
     char got[96];
-    std::snprintf(got, sizeof(got), "folder %d, image %d, other %d, unreadable %d",
-                  count.folder_games, count.image_games, count.other_folders, count.unreadable);
-    check(counted && count.folder_games == 8 && count.image_games == 11 && count.compressed_games == 2 &&
-              count.package_games == 5 && count.other_folders == 1 && count.unreadable == 0,
+    std::snprintf(got, sizeof(got), "folder %d, image %d, ffpkg %d, other %d, unreadable %d",
+                  count.folder_games, count.image_games, count.ffpkg_games, count.other_folders,
+                  count.unreadable);
+    check(counted && count.folder_games == 8 && count.image_games == 13 && count.ffpkg_games == 2 &&
+              count.compressed_games == 2 && count.package_games == 5 && count.other_folders == 1 &&
+              count.unreadable == 0,
           "every layout counted", got);
-    check(last_done == 13 && last_total == 13, "progress reaches every folder",
+    check(last_done == 14 && last_total == 14, "progress reaches every folder",
           std::to_string(last_done) + "/" + std::to_string(last_total));
     const std::string line = describe_count(connection, count);
-    check(line == "Found 19 games: 8 folder games, 4 .exfat games, 2 .ffpfsc games and 5 .pkg "
-                  "games. 1 folder has no game inside.",
+    check(line == "Found 21 games: 8 folder games, 4 .exfat games, 2 .ffpkg games, 2 .ffpfsc "
+                  "games and 5 .pkg games. 1 folder has no game inside.",
           "the test's line", line);
     GameCount stopped;
     check(!count_games(connection, top, [] { return true; }, nullptr, &stopped),

@@ -201,52 +201,56 @@ int main(int argc, char **argv)
     rig.send(nav(Direction::down));   // focus moves, nothing carried
     check(order(transfers.queue()) == "A;B;C;", "set down, moving the focus moves nothing");
 
-    // Square pauses and resumes the queue.
+    // Square pauses the queue, and resumes the game the cursor is on.
     rig.send(press(Action::west));
     rig.idle(600);
     check(transfers.queue().state == QueueState::paused, "Square pauses");
-    rig.send(press(Action::west));
+    rig.send(press(Action::west)); // the cursor is on C: that game starts
     rig.idle(200);
-    check(transfers.queue().state == QueueState::running, "Square resumes");
+    const QueueStatus promoted = transfers.queue();
+    check(promoted.running() && order(promoted) == "C;A;B;" && promoted.entries[0].entry == "C",
+          "Square resumes the game the cursor is on", order(promoted));
+    rig.send(nav(Direction::up)); // the cursor follows the promoted game to the top
+    check(cued(feedback, audio::Cue::error), "nothing above the promoted game to move to");
     rig.send(press(Action::west));
     rig.idle(600);
 
     // Paused: the front game moves too, and one with files asks before removal.
     rig.send(nav(Direction::up));
-    rig.send(nav(Direction::up)); // to A
+    rig.send(nav(Direction::up)); // to the front game
     rig.send(press(Action::confirm));
-    rig.send(nav(Direction::down)); // carry A below B
+    rig.send(nav(Direction::down)); // carry it below
     rig.send(press(Action::confirm));
-    check(order(transfers.queue()) == "B;A;C;", "paused, the front game can be carried",
+    check(order(transfers.queue()) == "A;C;B;", "paused, the front game can be carried",
           order(transfers.queue()));
-    check(transfers.queue().entries[1].started, "A has copied files");
-    rig.send(press(Action::north)); // remove A: asks
-    check(cued(feedback, audio::Cue::modal_open) && order(transfers.queue()) == "B;A;C;",
+    check(transfers.queue().entries[1].started, "the carried game has copied files");
+    rig.send(press(Action::north)); // remove it: asks
+    check(cued(feedback, audio::Cue::modal_open) && order(transfers.queue()) == "A;C;B;",
           "removing a game with copied files asks first");
     rig.send(press(Action::confirm)); // the focus opens on Cancel
-    check(order(transfers.queue()) == "B;A;C;", "Cancel keeps it");
+    check(order(transfers.queue()) == "A;C;B;", "Cancel keeps it");
     rig.send(press(Action::north));
     rig.send(nav(Direction::right)); // to Remove
     rig.send(press(Action::confirm));
     rig.idle(400);
-    check(order(transfers.queue()) == "B;C;" && !there(dest + "/.nasbridge-incoming/A"),
+    check(order(transfers.queue()) == "A;B;" && !there(dest + "/.nasbridge-incoming/C"),
           "Remove takes it out and deletes its copied files", order(transfers.queue()));
     const std::string removed = panel.take_removed();
-    check(!panel.is_open() && removed == "A" && panel.take_removed().empty(),
+    check(!panel.is_open() && removed == "C" && panel.take_removed().empty(),
           "the panel closes for the removed game's page, which shows the deleting", removed);
     panel.open(feedback);
 
     // A game with nothing copied leaves at once.
-    rig.send(nav(Direction::down)); // C
+    rig.send(nav(Direction::down)); // B
     rig.send(press(Action::north));
-    check(!cued(feedback, audio::Cue::modal_open) && order(transfers.queue()) == "B;",
+    check(!cued(feedback, audio::Cue::modal_open) && order(transfers.queue()) == "A;",
           "a game with nothing copied is removed without asking", order(transfers.queue()));
 
     // Circle closes.
     rig.send(press(Action::back));
     check(!panel.is_open(), "Circle closes");
 
-    // Force B to stop in preflight, then use the real History controller
+    // Force A to stop in preflight, then use the real History controller
     // path to retry the existing queue item without enqueuing a duplicate.
     std::ofstream(control) << "{}";
     transfers.set_space_check([](const std::string &, std::uint64_t *free)
@@ -270,11 +274,11 @@ int main(int argc, char **argv)
     panel.open(feedback);
     rig.idle(100);
     rig.send(press(Action::page_next)); // Queue -> History
-    rig.send(press(Action::confirm));   // Retry B
+    rig.send(press(Action::confirm));   // Retry A
     for (int i = 0; i < 300 && transfers.queue().state != QueueState::idle; ++i)
         sleep_ms(20);
     const auto completed = transfers.queue();
-    check(completed.state == QueueState::idle && there(dest + "/B/big.bin"),
+    check(completed.state == QueueState::idle && there(dest + "/A/big.bin"),
           "History retries the stopped item");
     check(completed.history.size() == 2 && completed.history[0].outcome == HistoryOutcome::copied &&
               completed.history[1].outcome == HistoryOutcome::blocked,

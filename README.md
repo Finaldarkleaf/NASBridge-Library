@@ -13,6 +13,7 @@ Launching from Games, package grouping, installation, installed-DLC detection, d
 ## Features
 
 - **Browse your NAS:** display game covers, names, package versions and sizes over SMB or WebDAV.
+- **Uncompressed `.ffpkg` support:** raw UFS2 images are read directly, alongside `.exfat` and `.ffpfsc`.
 - **Per-game updates and DLC:** matching packages appear inside the base game’s **Updates and DLC** menu.
 - **Separate views:** switch between Updates and DLC without losing your selections.
 - **Flexible installation:** select one update and individual DLC, install all DLC, install confirmed missing DLC, or install everything.
@@ -151,6 +152,7 @@ You do not need to flatten your library. Packages and extracted games can be dis
 | Update package | `Games/Example Game/Updates/update.pkg` |
 | DLC package | `Games/Example Game/DLC/bonus.pkg` |
 | `.exfat` image | `Games/Example Game.exfat` |
+| Uncompressed `.ffpkg` image | `Games/Example Game.ffpkg` |
 | Compressed `.ffpfsc` image | `Games/Example Game.ffpfsc` |
 
 Folder names such as `Base Game`, `Updates` and `DLC` are organizational suggestions. **Package metadata determines type and grouping**, rather than the folder name alone.
@@ -252,7 +254,7 @@ PKG installations cannot pause like folder copies: pausing stops the installatio
 
 ### Images
 
-Supported `.exfat` images can be discovered without downloading the entire image first.
+Supported `.exfat` and uncompressed `.ffpkg` images can be discovered without downloading the entire image first.
 
 Compressed `.ffpfsc` images remain compressed when copied. Mounting support depends on ShadowMountPlus and remains experimental.
 
